@@ -369,7 +369,7 @@
 
       (chart.resolved && chart.resolved.warnings && chart.resolved.warnings.length
         ? '<div class="warnbox"><b>시계 보정</b> — ' + chart.resolved.warnings.map(esc).join(' ') +
-          ' 기록 시각 ' + chart.meta.clockText.slice(11) + ' → 실제 표준시 기준으로 계산했습니다.</div>' : '') +
+          ' 서머타임 보정 후 기록 시각 ' + chart.meta.clockText.slice(11) + '을 기준으로 계산했습니다.</div>' : '') +
       (chart.meta.hourKnown ? '' : '<div class="warnbox"><b>시주 미상</b> — 아래 해석과 대운은 정오(12:00)를 임시 기준으로 계산한 결과입니다. 시간을 알면 결과가 달라질 수 있습니다.</div>') +
       '<div class="panel block"><h3><span class="k">해석</span>근거를 붙인 카드</h3><div class="read-grid">' + cards + '</div></div>' +
 

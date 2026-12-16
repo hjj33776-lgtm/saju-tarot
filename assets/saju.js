@@ -37,11 +37,11 @@
    *  1961-08-10~: UTC+9
    */
   var STD_HISTORY = [
-    { from: [0, 1, 1], mins: 507.87, label: '지방평균시(서울)' },
-    { from: [1908, 4, 1], mins: 510, label: 'UTC+8:30 (동경 127.5°)' },
-    { from: [1912, 1, 1], mins: 540, label: 'UTC+9 (동경 135°)' },
-    { from: [1954, 3, 21], mins: 510, label: 'UTC+8:30 (동경 127.5°)' },
-    { from: [1961, 8, 10], mins: 540, label: 'UTC+9 (동경 135°)' }
+    { from: [0, 1, 1], mins: 507.87, label: '지방평균시 · 서울' },
+    { from: [1908, 4, 1], mins: 510, label: 'UTC+8:30 · 동경 127.5°' },
+    { from: [1912, 1, 1], mins: 540, label: 'UTC+9 · 동경 135°' },
+    { from: [1954, 3, 21], mins: 510, label: 'UTC+8:30 · 동경 127.5°' },
+    { from: [1961, 8, 10], mins: 540, label: 'UTC+9 · 동경 135°' }
   ];
   function standardOffset(y, m, d) {
     var key = y * 10000 + m * 100 + d, best = STD_HISTORY[0];
@@ -66,26 +66,27 @@
     var wd = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
     return day + ((7 - wd) % 7);
   }
+  /* 각 항목: [시작 연월일, 시작 시, 종료 연월일, 종료 시] — 종료 시각부터는 표준시 */
   function dstRanges(y) {
-    var out = [], r;
-    if (y === 1948) out.push([[y, 5, 10], [y, 9, 13]]);
-    if (y === 1949) out.push([[y, 4, 3], [y, 9, 11]]);
-    if (y === 1950) out.push([[y, 4, 2], [y, 9, 10]]);
-    if (y === 1951) out.push([[y, 5, 6], [y, 9, 9]]);
-    if (y === 1955) out.push([[y, 5, 5], [y, 9, 9]]);
-    if (y === 1956) out.push([[y, 5, 20], [y, 9, 30]]);
-    if (y >= 1957 && y <= 1960) out.push([[y, 5, nthSunday(y, 5, 1)], [y, 9, sundayOnOrAfter(y, 9, 18)]]);
-    if (y >= 1987 && y <= 1988) out.push([[y, 5, nthSunday(y, 5, 2)], [y, 10, nthSunday(y, 10, 2)]]);
+    var out = [];
+    if (y === 1948) out.push([[y, 5, 10], 0, [y, 9, 13], 0]);
+    if (y === 1949) out.push([[y, 4, 3], 0, [y, 9, 11], 0]);
+    if (y === 1950) out.push([[y, 4, 2], 0, [y, 9, 10], 0]);
+    if (y === 1951) out.push([[y, 5, 6], 0, [y, 9, 9], 0]);
+    if (y === 1955) out.push([[y, 5, 5], 0, [y, 9, 9], 0]);
+    if (y === 1956) out.push([[y, 5, 20], 0, [y, 9, 30], 0]);
+    if (y >= 1957 && y <= 1960) out.push([[y, 5, nthSunday(y, 5, 1)], 0, [y, 9, sundayOnOrAfter(y, 9, 18)], 0]);
+    if (y >= 1987 && y <= 1988) out.push([[y, 5, nthSunday(y, 5, 2)], 2, [y, 10, nthSunday(y, 10, 2)], 3]);
     return out;
   }
-  function inDST(y, m, d) {
-    var key = y * 10000 + m * 100 + d, rs = dstRanges(y);
+  function inDST(y, m, d, h) {
+    var t = (y * 10000 + m * 100 + d) * 24 + (typeof h === 'number' ? h : 12);
+    var rs = dstRanges(y);
     for (var i = 0; i < rs.length; i++) {
-      var sk = rs[i][0][0] * 10000 + rs[i][0][1] * 100 + rs[i][0][2];
-      var ek = rs[i][1][0] * 10000 + rs[i][1][1] * 100 + rs[i][1][2];
-      if (key >= sk && key <= ek) {
-        return [rs[i][0].join('-'), rs[i][1].join('-')];
-      }
+      var s0 = rs[i][0], e0 = rs[i][2];
+      var a = (s0[0] * 10000 + s0[1] * 100 + s0[2]) * 24 + rs[i][1];
+      var b = (e0[0] * 10000 + e0[1] * 100 + e0[2]) * 24 + rs[i][3];
+      if (t >= a && t < b) return [s0.join('-'), e0.join('-')];
     }
     return null;
   }
@@ -169,7 +170,7 @@
     var hh = inp.hourKnown ? inp.hour : 12, mm = inp.hourKnown ? inp.minute : 0;
     var wallMs = Date.UTC(sy, sm - 1, sd, hh, mm);                 // 기록된 시계 시각
     var std = standardOffset(sy, sm, sd);
-    var dst = inDST(sy, sm, sd);
+    var dst = inDST(sy, sm, sd, hh);
     var instant = wallMs - std.mins * 60000;                       // 당시 표준시 → UTC
     if (dst) { instant -= 3600000; out.warnings.push('서머타임(' + dst[0] + '~' + dst[1] + ') 적용 기간이라 기록 시각에서 1시간을 뺐습니다.'); }
     out.dst = dst;
@@ -445,9 +446,14 @@
         out.push({ key: '원진', evidence: [names[a] + ' ' + BRANCHES[branches[a]] + ' · ' + names[b] + ' ' + BRANCHES[branches[b]]] });
       }
     }
-    // 중복 정리
+    // 중복 정리 — 같은 신살이 여러 자리에 있으면 근거를 모두 모은다
     var seen = {}, res = [];
-    out.forEach(function (s) { if (!seen[s.key]) { seen[s.key] = 1; res.push(s); } });
+    out.forEach(function (s) {
+      if (!seen[s.key]) { seen[s.key] = s; res.push(s); }
+      else {
+        s.evidence.forEach(function (e) { if (seen[s.key].evidence.indexOf(e) < 0) seen[s.key].evidence.push(e); });
+      }
+    });
     res.forEach(function (s) { var t = TX.SINSAL[s.key]; s.name = s.key; s.hanja = t.hanja; s.tag = t.tag; s.desc = t.desc; });
     return res;
   }
