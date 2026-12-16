@@ -29,7 +29,14 @@
     if (persist) { try { localStorage.setItem('pc-theme', t); } catch (e) {} }
     refreshArt();
   }
+  function paintDeck() {
+    /* 덱 5장에 카드 뒷면 아트를 입힌다 — 셔플 모션이 '빈 사각형'이 아니라 실제 카드로 보이도록 */
+    $$('#shuffleBtn .deck-card').forEach(function (el, i) {
+      el.innerHTML = ART.cardBack({ theme: state.theme, suffix: 'deck' + i });
+    });
+  }
   function refreshArt() {
+    paintDeck();
     renderDaily();
     renderHeroCards();
     if (state.stage !== 'idle') renderFan(true);
