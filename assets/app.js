@@ -166,8 +166,7 @@
       gender: state.gender,
       longitude: lon,
       trueSolar: $('#trueSolar').checked,
-      jasi: $('#jasi').value,
-      termBasis: $('#termBasis') ? $('#termBasis').value : 'std'
+      jasi: $('#jasi').value
     };
   }
   function dateHint() {
@@ -208,8 +207,7 @@
       } else {
         html += '표준시를 그대로 써서 시주를 정합니다(태양시는 참고로 ' + esc(chart.meta.trueSolarText.split(' ')[1]) + ').';
       }
-      if (opts.termBasis === 'trueSolar') html += ' 절기(년주·월주) 판정도 진태양시 기준으로 비교합니다.';
-      else html += ' 절기 판정은 표준시 기준입니다(옵션에서 변경 가능).';
+      html += ' 절기(년주·월주)는 절입 시각을 그대로 비교하고, 진태양시는 일주·시주에만 적용합니다.';
       if (near && Math.abs(near.gap) <= 40) {
         html += ' <b style="color:var(--warn)">절입 경계 주의</b> — ' + near.name + ' ' + near.text.slice(11) +
           (near.gap >= 0 ? ' 이후 ' : ' 이전 ') + Math.abs(Math.round(near.gap)) + '분입니다.';
@@ -750,7 +748,7 @@
       if (custom) custom.hidden = lonSel.value !== 'custom';
       timeHint();
     };
-    ['bh', 'bmin', 'jasi', 'trueSolar', 'termBasis'].forEach(function (id) {
+    ['bh', 'bmin', 'jasi', 'trueSolar'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.onchange = timeHint;
     });
     $('#noHour').onchange = function () {

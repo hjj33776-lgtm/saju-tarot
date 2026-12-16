@@ -199,9 +199,9 @@
 
     // 판정용 벽시계: 진태양시 옵션
     var judge = trueSolar ? r.trueSolar : r.wall;
-    // 절기(년주·월주) 판정 기준: 표준시(기본) 또는 진태양시
-    var termBasis = inp.termBasis === 'trueSolar' ? 'trueSolar' : 'std';
-    var termInstant = termBasis === 'trueSolar' ? inst + Math.round(r.trueSolarOffsetMin) * 60000 : inst;
+    // 절기(년주·월주) 판정은 언제나 절대 시각(UTC) 기준 — 천문학적 사건의 선후는 시계 선택과 무관하다
+    var termBasis = 'std';
+    var termInstant = inst;
 
     // 년주: 입춘 기준
     var kstYear = r.wall.y;
