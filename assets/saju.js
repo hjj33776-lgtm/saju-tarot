@@ -24,7 +24,7 @@
   var HAE = { '0,7': 1, '7,0': 1, '1,6': 1, '6,1': 1, '2,5': 1, '5,2': 1, '3,4': 1, '4,3': 1, '8,11': 1, '11,8': 1, '9,10': 1, '10,9': 1 };
   var YUKHAP = { '0,1': 1, '1,0': 1, '2,11': 1, '11,2': 1, '3,10': 1, '10,3': 1, '4,9': 1, '9,4': 1, '5,8': 1, '8,5': 1, '6,7': 1, '7,6': 1 };
   var CHUNG = { '0,6': 1, '6,0': 1, '1,7': 1, '7,1': 1, '2,8': 1, '8,2': 1, '3,9': 1, '9,3': 1, '4,10': 1, '10,4': 1, '5,11': 1, '11,5': 1 };
-  var WONJIN = { '0,7': 1, '7,0': 1, '1,6': 1, '6,1': 1, '2,5': 1, '5,2': 1, '3,4': 1, '4,3': 1, '8,11': 1, '11,8': 1, '9,10': 1, '10,9': 1 };
+  var WONJIN = { '0,7': 1, '7,0': 1, '1,6': 1, '6,1': 1, '2,9': 1, '9,2': 1, '3,8': 1, '8,3': 1, '4,11': 1, '11,4': 1, '5,10': 1, '10,5': 1 };
 
   var JIE = [['입춘', 0], ['경칩', 1], ['청명', 2], ['입하', 3], ['망종', 4], ['소서', 5],
              ['입추', 6], ['백로', 7], ['한로', 8], ['입동', 9], ['대설', 10], ['소한', 11]];
@@ -154,7 +154,7 @@
     out.dstShiftMs = dst ? 3600000 : 0;
     out.wall = utcParts(wallMs - out.dstShiftMs);                   // 기록 시계(서머타임 보정 후)
     out.wallRecorded = utcParts(wallMs);                            // 기록된 시계 그대로
-    out.trueSolar = utcParts(wallMs - out.dstShiftMs + offsetMin * 60000);  // 진태양시 벽시계
+    out.trueSolar = utcParts(wallMs - out.dstShiftMs + Math.round(offsetMin) * 60000);  // 진태양시 벽시계(분 단위 반올림 일치)
     out.longitude = lon;
     out.hourKnown = !!inp.hourKnown;
     return out;
@@ -251,11 +251,12 @@
     var supportW = weighted[myEl] + weighted[inEl];
     var monthEl = elOfBranch(monthBranch);
     var monthBonus = 0, monthNote = '';
-    if (monthEl === myEl) { monthBonus = 10; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 같은 ' + EL[myEl] + ' 기운(득령)'; }
-    else if ((monthEl + 1) % 5 === myEl) { monthBonus = 7; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 생하는 ' + EL[monthEl] + ' 기운'; }
-    else if ((myEl + 1) % 5 === monthEl) { monthBonus = -5; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간의 힘을 빼는 ' + EL[monthEl] + ' 기운(설기)'; }
-    else if ((myEl + 2) % 5 === monthEl) { monthBonus = -7; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 누르는 ' + EL[monthEl] + ' 기운'; }
-    else { monthBonus = -5; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 극하는 ' + EL[monthEl] + ' 기운'; }
+    var mb = josa(BRANCHES[monthBranch], '이', '가');
+    if (monthEl === myEl) { monthBonus = 10; monthNote = '월지 ' + mb + ' 같은 ' + EL[myEl] + ' 기운(득령)'; }
+    else if ((monthEl + 1) % 5 === myEl) { monthBonus = 7; monthNote = '월지 ' + mb + ' 일간을 생하는 ' + EL[monthEl] + ' 기운'; }
+    else if ((myEl + 1) % 5 === monthEl) { monthBonus = -5; monthNote = '월지 ' + mb + ' 일간의 힘을 빼는 ' + EL[monthEl] + ' 기운(설기)'; }
+    else if ((myEl + 2) % 5 === monthEl) { monthBonus = -7; monthNote = '월지 ' + mb + ' 일간을 누르는 ' + EL[monthEl] + ' 기운'; }
+    else { monthBonus = -5; monthNote = '월지 ' + mb + ' 일간을 극하는 ' + EL[monthEl] + ' 기운'; }
     var strengthScore = Math.round(100 * supportW / totalW) + monthBonus;
     strengthScore = Math.max(5, Math.min(95, strengthScore));
     var level = strengthScore >= 62 ? '신강' : (strengthScore <= 42 ? '신약' : '중화');
@@ -299,6 +300,16 @@
         monthTermName: lastJul.name, monthTermText: fmtDateTime(lastJul.kst),
         jasiText: jasi === 'tong' ? '통자시(23시에 일진 변경)' : jasi === 'ya' ? '야자시 구분(자정 기준, 시주는 다음날 간)' : '자정 기준',
         stdLabel: r.stdLabel, stdOffsetMin: r.stdOffsetMin,
+        termSameDayNoHour: !r.hourKnown && (function () {
+          var near = null;
+          terms.forEach(function (t) {
+            var g = (inst - t.ms) / 60000;
+            if (!near || Math.abs(g) < Math.abs(near.gap)) near = { name: t.name, gap: g, kst: t.kst, ms: t.ms };
+          });
+          if (!near) return null;
+          var sameDay = near.kst.y === r.wall.y && near.kst.m === r.wall.m && near.kst.d === r.wall.d;
+          return sameDay ? near : null;
+        })(),
         termGapMin: Math.round((inst - lastJul.ms) / 60000),
         termNear: (function () {
           var best = null;
@@ -391,7 +402,7 @@
     var gong1 = (xunStartBranch + 10) % 12, gong2 = (xunStartBranch + 11) % 12;
     [gong1, gong2].forEach(function (g) {
       branches.forEach(function (br, i) {
-        if (br === g) out.push({ key: '공망', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일주 ' + STEMS[dayIndex % 10] + BRANCHES[dayIndex % 12] + ' · ' + STEMS[xunStartBranch] + BRANCHES[xunStartBranch] + '旬 공망)'] });
+        if (br === g) out.push({ key: '공망', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일주 ' + STEMS[dayIndex % 10] + BRANCHES[dayIndex % 12] + ' · 甲' + BRANCHES[xunStartBranch] + '旬 공망)'] });
       });
     });
     for (var a = 0; a < 4; a++) for (var b = a + 1; b < 4; b++) {
@@ -540,9 +551,9 @@
     for (var e = 1; e < 5; e++) { if (c.counts[e] > c.counts[maxEl]) maxEl = e; if (c.counts[e] < c.counts[minEl]) minEl = e; }
     cards.push({
       id: 'health', label: '생활', title: josa(EL[maxEl], '이', '가') + ' 많은 편, ' + josa(EL[minEl], '이', '가') + ' 적은 편',
-      body: TX.ELEMENT[EL[maxEl]].over + ' ' + TX.ELEMENT[EL[minEl]].under + ' 전통 상징으로는 ' + josa(EL[maxEl], '은', '는') + ' ' + TX.ELEMENT[EL[maxEl]].symbol + ', ' + josa(EL[minEl], '은', '는') + ' ' + TX.ELEMENT[EL[minEl]].symbol + '으로 읽습니다. 생활에서는 ' + TX.ELEMENT[EL[minEl]].act + '을 먼저 챙겨 보세요.',
+      body: TX.ELEMENT[EL[maxEl]].over + ' ' + TX.ELEMENT[EL[minEl]].under + ' 전통 상징으로는 ' + josa(EL[maxEl], '은', '는') + ' ' + TX.ELEMENT[EL[maxEl]].symbol + ', ' + josa(EL[minEl], '은', '는') + ' ' + TX.ELEMENT[EL[minEl]].symbol + '으로 읽습니다. 생활에서는 ' + josa(TX.ELEMENT[EL[minEl]].act, '을', '를') + ' 먼저 챙겨 보세요.',
       evidence: [
-        EL[maxEl] + ' ' + c.counts[maxEl] + '개 · ' + EL[minEl] + ' ' + c.counts[minEl] + '개 (여덟 글자 기준)',
+        EL[maxEl] + ' ' + c.counts[maxEl] + '개 · ' + EL[minEl] + ' ' + c.counts[minEl] + '개 (' + (c.meta.hourKnown ? '여덟 글자' : '여섯 글자') + ' 기준)',
         '전통 상징: ' + EL[maxEl] + '=' + TX.ELEMENT[EL[maxEl]].symbol + ' / ' + EL[minEl] + '=' + TX.ELEMENT[EL[minEl]].symbol,
         '건강 상태를 진단·예측하는 값이 아닙니다. 생활 습관을 돌아보는 참고로만 쓰세요'
       ]
@@ -601,6 +612,9 @@
     else if (HYEONG[key]) { score -= 6; ilji = '형'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 형 — 서운함이 쌓이기 쉽습니다'; }
     else if (PA[key]) { score -= 4; ilji = '파'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 파 — 중간에 끊기는 지점'; }
     else if (HAE[key]) { score -= 3; ilji = '해'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 해 — 오해가 생기기 쉽습니다'; }
+    else if (a.dayBranch === b.dayBranch && [4, 6, 9, 11].indexOf(a.dayBranch) >= 0) {
+      score -= 2; ilji = '자형'; iljiNote = '일지가 같은 ' + BRANCHES[a.dayBranch] + ' — 같은 약점이 함께 드러나기 쉽습니다(자형)';
+    }
     else { iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' — 직접 관계 없음'; }
     if (iljiNote) notes.push(iljiNote);
 

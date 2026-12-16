@@ -208,6 +208,31 @@
   }
 
   /* ── 사주 렌더 ────────────────────────── */
+  function chartAt(ms, input) {
+    var p = S.partsKST(ms);
+    var inp = Object.assign({}, input, {
+      calendar: 'solar', leap: false, y: p.y, m: p.m, d: p.d,
+      hourKnown: true, hour: p.h, minute: p.mi, trueSolar: false
+    });
+    return S.compute(inp);
+  }
+  function termSplitBox(chart) {
+    var t = chart.meta.termSameDayNoHour;
+    if (!t) return '';
+    try {
+      var before = chartAt(t.ms - 60000, chart.input);
+      var after = chartAt(t.ms + 60000, chart.input);
+      var fmt = function (c) {
+        return S.ganji(c.pillars.year.stem, c.pillars.year.branch) + '년 ' +
+          S.ganji(c.pillars.month.stem, c.pillars.month.branch) + '월';
+      };
+      return '<div class="warnbox"><b>시간 미상 + 절입일</b> — ' + t.name + ' ' +
+        pad(t.kst.m) + '.' + pad(t.kst.d) + ' ' + pad(t.kst.h) + ':' + pad(t.kst.mi) +
+        '에 절기가 바뀌는 날입니다. 출생 시간을 모르면 년주·월주를 하나로 확정할 수 없습니다. ' +
+        '절입 전이면 <b>' + fmt(before) + '</b>, 절입 후면 <b>' + fmt(after) + '</b>입니다. ' +
+        '절입 전후 두 명식을 각각 확인하고, 가능하면 출생 시간을 확인해 다시 계산하세요.</div>';
+    } catch (e) { return ''; }
+  }
   var cache = {};
   function renderSaju(chart, isRefresh) {
     var box = $('#sajuResult');
@@ -241,7 +266,8 @@
       '<span class="tag on">' + (chart.gender === 'm' ? '남' : '여') + '</span>',
       '<span class="tag on">' + chart.meta.jasiText.split('(')[0].trim() + '</span>',
       '<span class="tag' + (chart.trueSolar ? ' on' : '') + '">' + (chart.trueSolar ? '진태양시' : '표준시') + '</span>',
-      !chart.meta.hourKnown ? '<span class="tag">시주 미상</span>' : ''
+      !chart.meta.hourKnown ? '<span class="tag">시주 미상</span>' : '',
+      chart.meta.termSameDayNoHour ? '<span class="tag" style="color:var(--warn);border-color:var(--warn)">년주·월주 미확정</span>' : ''
     ].join('');
 
     var dtText = chart.input.calendar === 'lunar' ? '음력 ' + chart.input.y + '.' + pad(chart.input.m) + '.' + pad(chart.input.d) + (chart.input.leap ? ' (윤달)' : '') : '양력 ' + chart.solar.y + '.' + pad(chart.solar.m) + '.' + pad(chart.solar.d);
@@ -278,7 +304,7 @@
       var now = dw.current && dw.current.n === d.n;
       return '<div class="dw-cell' + (now ? ' now' : '') + '"><div class="age">' + d.fromAge + '~' + d.toAge + '세</div>' +
         '<div class="hz">' + S.ganji(d.stem, d.branch) + '</div><div class="god">' + d.god + '</div>' +
-        '<div class="yr">' + d.fromYear + '~' + (d.toYear + 1) + '</div></div>';
+        '<div class="yr">' + d.fromDate.y + '~' + (d.fromDate.y + 10) + '</div></div>';
     }).join('');
 
     // 세운
@@ -304,6 +330,7 @@
       '<p class="sub">' + sub + '</p></div><div class="tags">' + tags + '</div></div>' +
 
       '<div class="panel pillars-panel"><div class="pillars">' + pill.join('') + '</div>' +
+      termSplitBox(chart) +
       (chart.meta.termNear && Math.abs(chart.meta.termNear.gap) <= 40
         ? '<div class="warnbox"><b>절입 경계</b> — 이 출생은 ' + chart.meta.termNear.name + ' ' + chart.meta.termNear.text +
           ' 기준 ' + (chart.meta.termNear.gap >= 0 ? '이후 ' : '이전 ') + Math.abs(Math.round(chart.meta.termNear.gap)) +
@@ -351,6 +378,7 @@
       (chart.trueSolar ? '진태양시 ' + chart.meta.trueSolarText + '로 보정하고, ' : '표준시 그대로 두고, ') +
       chart.meta.jasiText + ' 규칙으로 세운 것입니다. 월 경계는 ' + chart.meta.monthTermName + ' ' + chart.meta.monthTermText + '입니다. ' +
       (chart.meta.dst ? '서머타임 적용 기간(' + chart.meta.dst[0] + '~' + chart.meta.dst[1] + ')이라 1시간을 뺐습니다. ' : '') +
+      (chart.meta.hourKnown ? '' : '시간을 모르면 시주를 비우고 정오(12:00)를 임시 기준으로 계산합니다. 시주에 기대는 해석(자녀·말년·직업 세부)은 신뢰도를 낮춰 읽으세요. ') +
       '사주·타로는 참고용 해석이며 의료·법률·투자 판단의 근거가 아닙니다.</div>' +
 
       '<div class="actions"><button class="btn ghost" id="printSaju" type="button">A4 요약 인쇄 / PDF 저장</button>' +
