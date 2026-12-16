@@ -117,16 +117,74 @@
       '이 질문의 답': '이 질문에는 ', 'A를 택하면': 'A를 택하면 ', 'B를 택하면': 'B를 택하면 ',
       '시작': '시작은 ', '과정': '과정은 ', '방해': '방해는 ', '도움': '도움은 ', '결과': '결과는 '
     };
+    /* ── 카드별 상세 해석 (2026-12-16 보강) ────────────────────────────
+     * ① 핵심 상징: 이 카드가 원래 무슨 뜻인지(정/역방향)
+     * ② 이 자리에서: 스프레드 주제 × 자리 × 원소로 읽은 맞춤 해석
+     * ③ 오늘 할 일: 바로 쓸 수 있는 한 줄 행동
+     * + 주의 포인트(역방향·판단 유보 카드)
+     * 문장 데이터는 assets/tarot-text.js (78장 전부). */
+    var TXT = root.PC_TAROT_TEXT || { ADVICE: {}, TOPIC: {}, STAGE: {}, FRAME: {} };
     var items = picks.map(function (p, i) {
       var c = p.card;
+      var sid = session.spread.id;
+      var pos = session.spread.positions[i] || (i + 1) + '번째';
+      var kw = p.reversed ? c.rev : c.up;
+      var suitKey = c.type === 'major' ? 'major' : c.suit;
+      var stage = (TXT.STAGE[sid] || [])[i] || (pos + ' 자리입니다.');
+      var topic = (TXT.TOPIC[sid] || {})[suitKey] || '';
+      var adv = TXT.ADVICE[c.id] || {};
+      var caution = '';
+      if (p.reversed) {
+        caution = '역방향입니다 — ‘' + kw[0] + '’이(가) 과해지거나 안쪽으로 돌아 있는 상태예요. 반대 방향으로 밀어붙이기보다 한 걸음 물러나 확인하는 편이 낫습니다.';
+      } else if (NO_LEAN[c.id] && (sid === 'yesno' || sid === 'fork')) {
+        caution = '단정하기 어려운 카드입니다. 예/아니오를 급히 정하기보다 조건이 갖춰졌는지부터 확인하세요.';
+      }
       return {
-        index: i, position: session.spread.positions[i] || (i + 1) + '번째',
+        index: i, position: pos,
         card: c, reversed: p.reversed,
-        keywords: p.reversed ? c.rev : c.up,
-        text: (POS_HINT[session.spread.positions[i]] || '') + (p.reversed ? c.revText : c.upText),
+        keywords: kw,
+        symbol: p.reversed ? c.revText : c.upText,
+        fit: stage + ' 이 카드는 <b>' + kw[0] + (kw[1] ? '·' + kw[1] : '') + '</b> 쪽으로 읽힙니다. ' + topic,
+        advice: p.reversed ? (adv.rev || '') : (adv.up || ''),
+        caution: caution,
+        text: (POS_HINT[pos] || '') + (p.reversed ? c.revText : c.upText),
         label: c.ko + (p.reversed ? ' (역방향)' : ' (정방향)')
       };
     });
+    var flow = '';
+    var balance = '';
+    var conclusion = '';
+    var mistake = '';
+    if (items.length > 1) {
+      var f = items[0], l = items[items.length - 1];
+      flow = f.card.ko + '(' + f.keywords[0] + ')에서 ' + l.card.ko + '(' + l.keywords[0] + ')로 흐릅니다. ' +
+        (f.reversed ? '출발점이 안쪽으로 돌아 있어, 첫 단계에서 확인할 것이 남아 있습니다. '
+                    : '출발은 열려 있습니다. ') +
+        (l.reversed ? '끝은 아직 닫혀 있으니 마무리를 재촉하지 마세요.'
+                    : '끝은 열린 쪽으로 향합니다. 마무리 행동을 미루지 않으면 결과가 남습니다.');
+    } else {
+      flow = '한 장으로 보는 자리입니다. 카드가 말하는 한 가지에 오늘 하루를 맞춰 보세요.';
+    }
+    var elCount = {};
+    picks.forEach(function (p) { elCount[p.card.el] = (elCount[p.card.el] || 0) + 1; });
+    var elOrder = ['불', '물', '공기', '흙', '메이저'];
+    var elParts = elOrder.filter(function (k) { return elCount[k]; })
+      .map(function (k) { return k + ' ' + elCount[k]; }).join(' · ');
+    var topEl = elOrder.filter(function (k) { return elCount[k]; })
+      .sort(function (a, b) { return elCount[b] - elCount[a]; })[0];
+    balance = '이번 구성은 ' + elParts + '입니다. ' + (EL_MEAN[topEl] || '');
+    if (revs >= Math.ceil(picks.length / 2)) {
+      conclusion = '지금은 새로 벌이기보다 정리하고 확인하는 국면입니다. 오늘의 목표는 “하나를 끝내는 것”으로 잡으세요.';
+    } else if (majors >= Math.ceil(picks.length / 2)) {
+      conclusion = '큰 흐름이 움직이는 국면입니다. 내 의지로 밀어붙이기보다 판의 방향을 읽고 올라타는 쪽이 빠릅니다.';
+    } else {
+      conclusion = '일상의 작은 선택이 결과를 만드는 국면입니다. 거창한 계획보다 오늘 한 걸음이 답입니다.';
+    }
+    var revItems = items.filter(function (it) { return it.reversed; });
+    mistake = revItems.length
+      ? '피해야 할 실수 — ' + revItems.map(function (it) { return it.card.ko + '의 ‘' + it.card.rev[0] + '’'; }).join(', ') +
+        ' 쪽으로 기울는 것입니다. 그 감정이 올라오면 결정을 하루 미루세요.'
+      : '피해야 할 실수 — 카드가 좋게 나왔다고 확인 없이 밀어붙이는 것입니다. 한 번 더 확인하고 움직이면 흐름이 유지됩니다.';
 
     // 종합
     var lines = [];
@@ -164,9 +222,11 @@
     }
 
     var summary = lines.filter(Boolean).join(' ');
+    var actions = items.map(function (it) { return it.advice; }).filter(Boolean);
     return {
       session: session, spread: session.spread, items: items, majors: majors, reversals: revs,
       domSuit: domSuit, domEl: domEl, verdict: verdict, summary: summary,
+      flow: flow, balance: balance, conclusion: conclusion, mistake: mistake, actions: actions,
       evidence: items.map(function (it) {
         return it.position + ' · ' + it.label + ' · ' + it.keywords.join('·');
       })

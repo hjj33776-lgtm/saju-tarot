@@ -262,13 +262,13 @@
       var jj = S.JIJANGAN[p.branch].map(function (x) { return S.STEMS[x]; }).join(' ');
       pill.push('<div class="pil">' +
         '<div class="plabel">' + labels[i] + '주</div>' +
-        '<div class="pgod">' + (chart.stemGods[i] === '일간' ? '일간 · 나' : chart.stemGods[i]) + '</div>' +
+        '<div class="pgod" title="십신 — 여덟 글자와 ‘나(일간)’의 관계를 열 가지 이름(비견·식신·정재 등)으로 부른 것입니다.">' + (chart.stemGods[i] === '일간' ? '일간 · 나' : chart.stemGods[i]) + '</div>' +
         '<div class="phz ' + el(stemEl(p.stem)) + '">' + S.STEMS[p.stem] + '</div>' +
         '<div class="pko">' + S.STEM_KO[p.stem] + S.EL[stemEl(p.stem)] + '</div>' +
         '<div class="phz ' + el(branchEl(p.branch)) + '">' + S.BRANCHES[p.branch] + '</div>' +
         '<div class="pko">' + S.BRANCH_KO[p.branch] + S.EL[branchEl(p.branch)] + '</div>' +
-        '<div class="pji">지장간(정기부터) ' + jj + '<br>지지 ' + (chart.branchGods[i] || '') + '</div>' +
-        '<div class="pus">' + (chart.unseong[i] || '') + '</div>' +
+        '<div class="pji" title="지장간 — 지지 안에 숨어 있는 천간. 겉으로 드러나지 않은 기운을 봅니다.">지장간(정기부터) ' + jj + '<br>지지 ' + (chart.branchGods[i] || '') + '</div>' +
+        '<div class="pus" title="12운성 — 그 글자의 기운이 얼마나 왕성한지 12단계(장생~양)로 본 것입니다.">' + (chart.unseong[i] || '') + '</div>' +
         '</div>');
     });
 
@@ -558,7 +558,8 @@
       renderFan();
       renderSlots();
       $('#fanWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 780);
+      // 덱이 흩어졌다 모인 뒤 부채꼴이 등장하는 흐름
+    }, 900);
   }
   function renderFan(keepPicks) {
     var fan = $('#fan'); if (!fan || !state.session) return;
@@ -566,7 +567,7 @@
       var picked = state.session.picks.some(function (p) { return p.fanIndex === i; });
       var ang = (i - (state.session.fan.length - 1) / 2) * 2.1;
       return '<button class="fan-card' + (picked ? ' picked' : '') + '" type="button" role="option" aria-selected="' + (picked ? 'true' : 'false') +
-        '" data-i="' + i + '" style="--rot:' + ang.toFixed(2) + 'deg;--ty:' + (Math.abs(ang) * 1.1).toFixed(1) + 'px" aria-label="' + (i + 1) + '번째 카드">' +
+        '" data-i="' + i + '" style="--rot:' + ang.toFixed(2) + 'deg;--ty:' + (Math.abs(ang) * 1.1).toFixed(1) + 'px;--i:' + i + '" aria-label="' + (i + 1) + '번째 카드">' +
         '<span>' + ART.cardBack({ theme: state.theme, suffix: 'fan' + i }) + '</span></button>';
     }).join('');
     $$('.fan-card', fan).forEach(function (b) {
@@ -588,8 +589,17 @@
     if (!state.session || state.session.picks.length >= state.session.spread.cards) return;
     var rec = TAROT.pick(state.session, i);
     if (!rec) return;
+    var srcEl = $('.fan-card[data-i="' + i + '"]');
+    var srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
     renderFan();
     renderSlots();
+    // 집은 카드가 자기 자리로 날아가는 모션 (모션 최소화 설정이면 생략)
+    var slot = $$('#slots .slot')[state.session.picks.length - 1];
+    if (srcRect && slot && !REDUCED) {
+      var dst = slot.querySelector('.sc').getBoundingClientRect();
+      flyCard(srcEl, srcRect, dst);
+      slot.classList.add('land');
+    }
     var nextCard = $('.fan-card:not(.picked)');
     if (nextCard) nextCard.focus();
     if (state.session.picks.length === state.session.spread.cards) {
@@ -599,6 +609,34 @@
       $('#flipBtn').focus();
     }
   }
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* 부채꼴에서 집은 카드가 슬롯으로 날아가는 복제본 — 0.5초 뒤 스스로 사라진다 */
+  function flyCard(srcEl, from, to) {
+    try {
+      var inner = srcEl.querySelector('span');
+      if (!inner) return;
+      var fly = document.createElement('div');
+      fly.className = 'pf-fly';
+      fly.innerHTML = inner.innerHTML;
+      fly.style.left = from.left + 'px';
+      fly.style.top = from.top + 'px';
+      fly.style.width = from.width + 'px';
+      fly.style.height = from.height + 'px';
+      fly.style.transformOrigin = 'center';
+      document.body.appendChild(fly);
+      var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      var sc = Math.min(1.15, to.height / from.height);
+      var anim = fly.animate([
+        { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
+        { transform: 'translate(' + (dx * 0.55) + 'px,' + (dy * 0.55 - 40) + 'px) scale(' + (sc * 1.08) + ') rotate(-6deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ') rotate(0deg)', opacity: 0.95 }
+      ], { duration: 520, easing: 'cubic-bezier(.34,.72,.3,1)' });
+      anim.onfinish = function () { fly.remove(); };
+      setTimeout(function () { if (fly.parentNode) fly.remove(); }, 900);
+    } catch (e) { /* 모션은 장식 — 실패해도 뽑기는 그대로 진행 */ }
+  }
+
   function renderSlots() {
     var wrap = $('#slots'); if (!wrap) return;
     var s = state.session;
@@ -620,25 +658,38 @@
     if (!state.session || state.session.picks.length < state.session.spread.cards) return;
     state.stage = 'reveal';
     renderSlots();
+    // 한 장씩 순서대로 뒤집힌다 (0.14초 간격)
+    $$('#slots .slot').forEach(function (sl, k) {
+      sl.style.setProperty('--flipd', REDUCED ? '0s' : (k * 0.14) + 's');
+    });
     $('#fanWrap').hidden = true;
     $('#deckArea').hidden = true;
     $('#flipBtn').hidden = true;
     $('#stageTitle').textContent = state.session.spread.name + ' — 리딩 결과';
     $('#stageHint').textContent = '아래에서 카드별 해석과 종합을 확인하세요.';
     state.reading = TAROT.reading(state.session);
+    var n = state.session.picks.length;
+    var wait = REDUCED ? 120 : 620 + (n - 1) * 140;
     setTimeout(function () {
       renderReading(state.reading);
       var top = $('#tarotReading').getBoundingClientRect().top + window.scrollY - 150;
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-    }, 420);
+    }, wait);
   }
   function renderReading(rd) {
     var box = $('#tarotReading');
     var cards = rd.items.map(function (it, i) {
-      return '<article class="rd-card"><div class="art">' + ART.cardFace(it.card, { theme: state.theme, reversed: it.reversed, suffix: 'rd' + i }) + '</div>' +
+      return '<article class="rd-card" style="--i:' + i + '"><div class="art">' + ART.cardFace(it.card, { theme: state.theme, reversed: it.reversed, suffix: 'rd' + i }) + '</div>' +
         '<div class="body"><span class="pos">' + esc(it.position) + '</span><h4>' + esc(it.card.ko) + (it.reversed ? ' <span class="badge warn">역방향</span>' : '') + '</h4>' +
         '<div class="kw">' + it.keywords.map(function (k) { return '<span>' + esc(k) + '</span>'; }).join('') + '</div>' +
-        '<p>' + esc(it.text) + '</p></div></article>';
+        '<div class="rd-sec"><h5><b>①</b> 카드의 핵심 상징</h5><p>' + esc(it.symbol) + '</p></div>' +
+        '<div class="rd-sec"><h5><b>②</b> 이 자리에서</h5><p>' + it.fit + '</p></div>' +
+        '<div class="rd-sec act"><h5><b>③</b> 오늘 할 일</h5><p>' + esc(it.advice) + '</p></div>' +
+        (it.caution ? '<p class="rd-caution">' + esc(it.caution) + '</p>' : '') +
+        '</div></article>';
+    }).join('');
+    var actions = (rd.actions || []).map(function (a, i) {
+      return '<li><b>' + (i + 1) + '</b><span>' + esc(a) + '</span></li>';
     }).join('');
     box.innerHTML =
       '<div class="rd-head"><div><h2>' + esc(rd.spread.name) + ' 리딩</h2>' +
@@ -646,9 +697,19 @@
       '<div class="tags"><span class="tag on">메이저 ' + rd.majors + '</span><span class="tag">역방향 ' + rd.reversals + '</span>' +
       (rd.domSuit && !rd.domSuit.tie ? '<span class="tag">' + window.PC_TAROT.SUITS.filter(function (s) { return s.key === rd.domSuit.key; })[0].ko + ' 우세</span>' : '') + '</div></div>' +
       (rd.verdict ? '<div class="verdict ' + rd.verdict.tone + '"><span class="v-label">' + esc(rd.verdict.label) + '</span><p>' + esc(rd.verdict.text) + '</p></div>' : '') +
-      '<div class="panel"><h3 style="font-size:15px;margin-bottom:10px">종합</h3><p class="rd-summary">' + esc(rd.summary) + '</p>' +
-      '<div class="ev" style="margin-top:14px"><span class="ev-lbl">근거</span>' + rd.evidence.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div></div>' +
       '<div class="rd-cards">' + cards + '</div>' +
+      '<div class="panel rd-sum" style="--n:' + rd.items.length + '">' +
+        '<div class="rd-sum-head"><h3>종합 리딩</h3><p>세 장을 겹쳐 읽은 결론입니다.</p></div>' +
+        '<p class="rd-summary">' + esc(rd.summary) + '</p>' +
+        '<ul class="rd-points">' +
+          '<li><b>흐름</b><span>' + esc(rd.flow) + '</span></li>' +
+          '<li><b>균형</b><span>' + esc(rd.balance) + '</span></li>' +
+          '<li><b>결론</b><span>' + esc(rd.conclusion) + '</span></li>' +
+          '<li><b>주의</b><span>' + esc(rd.mistake) + '</span></li>' +
+        '</ul>' +
+        (actions ? '<div class="rd-do"><h4>오늘 바로 할 일</h4><ol>' + actions + '</ol></div>' : '') +
+        '<div class="ev" style="margin-top:14px"><span class="ev-lbl">근거</span>' + rd.evidence.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div>' +
+      '</div>' +
       '<div class="actions"><button class="btn primary" id="saveImg" type="button">결과 이미지 저장</button>' +
       '<button class="btn ghost" id="printTarot" type="button">A4 인쇄 / PDF</button>' +
       '<button class="btn ghost" id="copyLink" type="button">결과 링크 복사</button>' +

@@ -286,13 +286,15 @@
     return { 11: 'P', 12: 'N', 13: 'Q', 14: 'K' }[n];
   }
 
-  /* 일러스트 세로 위치 — 실측(tools/measure_art.py)으로 잡은 값.
-   * 카드 viewBox 240x400에서 일러스트가 놓이는 '제목 위 빈 공간'은
-   * 숫자 밑줄 y=58 ~ 제목 상단 y≈333이고 그 중심은 y=195.5.
-   * 아트·헤일로 묶음을 아래로 10 내리면 헤일로 중심이 186 → 196으로
-   * 중심선에 걸리고, 위아래 여백이 46/71 → 56/61로 균형을 이룬다.
-   * (웹 화면과 PNG 저장본이 같은 SVG를 쓰므로 한 곳만 고치면 된다.) */
-  var ILLU_Y = 10;
+  /* 일러스트 세로 위치 — 2026-12-16 재실측(tools/measure_art2.py).
+   * 카드 viewBox 240x400에서 아트가 놓이는 '제목 위 빈 공간'은
+   * 숫자 밑줄 y=58 ~ 제목 상단 y≈333, 그 정중앙은 y=195.5.
+   * 그림마다 실제 bbox 중심이 달라(78장 실측 중심 155~180) 한 값으로 밀면
+   * 펜타클 4·은둔자처럼 위아래가 어긋난다 → 카드별 ART_DY 로 중심을 정확히 맞춘다.
+   * dy = 195.5 - (측정된 bbox 중심). 값은 같은 SVG를 쓰는 웹·PNG 저장본에 모두 적용된다. */
+  var ART_CY = 195.5;
+  var ART_DY = {c1:24.5,c10:26.9,c11:19.5,c12:23.5,c13:27.0,c14:32.5,c2:25.2,c3:34.2,c4:28.5,c5:28.5,c6:27.6,c7:15.7,c8:18.7,c9:19.8,m0:25.5,m1:28.5,m10:27.5,m11:37.5,m12:29.5,m13:30.5,m14:23.3,m15:21.4,m16:27.5,m17:30.6,m18:16.0,m19:25.5,m2:15.5,m20:36.5,m21:29.5,m3:36.5,m4:30.5,m5:39.5,m6:39.5,m7:16.5,m8:40.5,m9:38.5,p1:27.5,p10:28.5,p11:19.5,p12:23.5,p13:27.0,p14:32.5,p2:27.5,p3:36.5,p4:30.5,p5:30.5,p6:29.5,p7:17.5,p8:20.5,p9:21.5,s1:25.7,s10:27.5,s11:19.5,s12:23.5,s13:27.0,s14:32.5,s2:26.1,s3:35.1,s4:29.3,s5:29.3,s6:28.4,s7:16.4,s8:19.4,s9:20.5,w1:31.2,w10:30.5,w11:19.5,w12:23.5,w13:27.0,w14:32.5,w2:30.4,w3:39.4,w4:33.0,w5:33.0,w6:31.9,w7:19.8,w8:22.7,w9:23.6};
+  var ILLU_Y = 0;   /* 과거 일괄 +10 보정은 카드별 ART_DY 로 대체 */
 
   /* 카드 앞면 SVG */
   function cardFace(card, opt) {
@@ -311,14 +313,17 @@
       art = '<g>' + g + '</g>';
     }
     var num = numeral(card);
+    /* 카드별 중심 보정 → (역방향이면) 아트 영역 정중앙을 축으로 180° 회전 */
+    var dy = ART_DY[card.id] || 0;
+    var orient = 'translate(0,' + dy + ')' + (rev ? ' rotate(180 120 ' + ART_CY + ')' : '');
     var rev = opt.reversed;
     var corner = '<g stroke="' + p.line + '" stroke-opacity=".4" fill="none" stroke-width="1">' +
       '<path d="M28 34h14M28 34v10"/><path d="M212 34h-14M212 34v10"/>' +
       '<path d="M28 366h14M28 366v-10"/><path d="M212 366h-14M212 366v-10"/></g>';
     var halo = card.type === 'major'
-      ? '<circle cx="120" cy="186" r="82" fill="none" stroke="' + p.line + '" stroke-opacity=".16" stroke-width=".9"/>' +
-        '<circle cx="120" cy="186" r="70" fill="none" stroke="' + p.line + '" stroke-opacity=".08" stroke-width=".8" stroke-dasharray="2 5"/>'
-      : '<circle cx="120" cy="176" r="86" fill="none" stroke="' + p.line + '" stroke-opacity=".1" stroke-width=".8"/>';
+      ? '<circle cx="120" cy="195.5" r="82" fill="none" stroke="' + p.line + '" stroke-opacity=".16" stroke-width=".9"/>' +
+        '<circle cx="120" cy="195.5" r="70" fill="none" stroke="' + p.line + '" stroke-opacity=".08" stroke-width=".8" stroke-dasharray="2 5"/>'
+      : '<circle cx="120" cy="195.5" r="86" fill="none" stroke="' + p.line + '" stroke-opacity=".1" stroke-width=".8"/>';
     return '<svg viewBox="0 0 240 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
       card.ko + (rev ? ' 역방향' : ' 정방향') + '">' +
       '<defs>' +
@@ -334,8 +339,8 @@
       corner +
       '<g class="tc-illu" transform="translate(0,' + ILLU_Y + ')">' +
       halo +
-      '<g opacity=".95"><g filter="url(#' + uid + 'soft)" opacity=".3" transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g>' +
-      '<g transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g></g>' +
+      '<g opacity=".95"><g filter="url(#' + uid + 'soft)" opacity=".3" transform="' + orient + '">' + art + '</g>' +
+      '<g transform="' + orient + '">' + art + '</g></g>' +
       '</g>' +
       '<g>' +
       '<text x="120" y="48" text-anchor="middle" fill="' + p.text + '" font-family="Georgia,serif" font-size="15" letter-spacing="2" opacity=".9">' + num + '</text>' +
@@ -381,6 +386,6 @@
   }
 
   root.PC_ART = {
-    PALETTE: PALETTE, cardFace: cardFace, cardBack: cardBack, EL_COLOR: EL_COLOR, ILLU_Y: ILLU_Y
+    PALETTE: PALETTE, cardFace: cardFace, cardBack: cardBack, EL_COLOR: EL_COLOR, ILLU_Y: ILLU_Y, ART_DY: ART_DY
   };
 })(typeof window !== 'undefined' ? window : globalThis);
