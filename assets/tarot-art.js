@@ -286,6 +286,14 @@
     return { 11: 'P', 12: 'N', 13: 'Q', 14: 'K' }[n];
   }
 
+  /* 일러스트 세로 위치 — 실측(tools/measure_art.py)으로 잡은 값.
+   * 카드 viewBox 240x400에서 일러스트가 놓이는 '제목 위 빈 공간'은
+   * 숫자 밑줄 y=58 ~ 제목 상단 y≈333이고 그 중심은 y=195.5.
+   * 아트·헤일로 묶음을 아래로 10 내리면 헤일로 중심이 186 → 196으로
+   * 중심선에 걸리고, 위아래 여백이 46/71 → 56/61로 균형을 이룬다.
+   * (웹 화면과 PNG 저장본이 같은 SVG를 쓰므로 한 곳만 고치면 된다.) */
+  var ILLU_Y = 10;
+
   /* 카드 앞면 SVG */
   function cardFace(card, opt) {
     opt = opt || {};
@@ -323,12 +331,15 @@
       stars(card.id.length + card.n + (card.suit ? card.suit.length : 0), p.line, 26) +
       '<rect x="7" y="7" width="226" height="386" rx="12" fill="none" stroke="' + p.line + '" stroke-opacity=".55" stroke-width="1.3"/>' +
       '<rect x="13" y="13" width="214" height="374" rx="9" fill="none" stroke="' + p.line + '" stroke-opacity=".22" stroke-width=".8"/>' +
-      corner + halo +
+      corner +
+      '<g class="tc-illu" transform="translate(0,' + ILLU_Y + ')">' +
+      halo +
+      '<g opacity=".95"><g filter="url(#' + uid + 'soft)" opacity=".3" transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g>' +
+      '<g transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g></g>' +
+      '</g>' +
       '<g>' +
       '<text x="120" y="48" text-anchor="middle" fill="' + p.text + '" font-family="Georgia,serif" font-size="15" letter-spacing="2" opacity=".9">' + num + '</text>' +
       '<path d="M104 58h32" stroke="' + p.line + '" stroke-opacity=".45" stroke-width=".9"/>' +
-      '<g opacity=".95"><g filter="url(#' + uid + 'soft)" opacity=".3" transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g>' +
-      '<g transform="' + (rev ? 'rotate(180 120 200)' : '') + '">' + art + '</g></g>' +
       '<text x="120" y="348" text-anchor="middle" fill="' + p.text + '" font-family="Pretendard,Pretendard Variable,sans-serif" font-size="15" font-weight="600" letter-spacing="-.2">' + card.ko + '</text>' +
       '<text x="120" y="368" text-anchor="middle" fill="' + p.line + '" font-family="Georgia,serif" font-size="9.5" letter-spacing="1.6" opacity=".75">' + (card.en || '').toUpperCase() + '</text>' +
       '</g>' +
@@ -370,6 +381,6 @@
   }
 
   root.PC_ART = {
-    PALETTE: PALETTE, cardFace: cardFace, cardBack: cardBack, EL_COLOR: EL_COLOR
+    PALETTE: PALETTE, cardFace: cardFace, cardBack: cardBack, EL_COLOR: EL_COLOR, ILLU_Y: ILLU_Y
   };
 })(typeof window !== 'undefined' ? window : globalThis);

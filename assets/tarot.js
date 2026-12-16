@@ -230,7 +230,27 @@
     var cw = Math.min(230, (W - 128 - gap * (n - 1)) / n);
     var ch = cw * 400 / 240;
     var startX = (W - (cw * n + gap * (n - 1))) / 2;
-    var cardY = 286;
+
+    /* ── 세로 배치: 카드 블록·키워드·종합을 헤더와 푸터 사이에 균형 있게 ──
+     * 카드만 위에 붙고 아래가 비어 보이지 않도록 남는 높이를 위 여백·카드↔키워드·
+     * 키워드↔종합 세 곳에 나눠 넣는다(위 45% / 사이 22% / 아래 33%). */
+    var KF = '500 21px "Pretendard Variable", Pretendard, sans-serif';
+    var SF = '400 24px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = KF;
+    var kwLines = 1;
+    rd.items.forEach(function (it) {
+      kwLines = Math.max(kwLines, countLines(ctx, it.keywords.join(' · '), cw));
+    });
+    var labelH = 16 + 34 + 30 * kwLines + 10;        // 포지션 상단 ~ 방향 하단
+    ctx.font = SF;
+    var sumLines = countLines(ctx, rd.summary, W - 128);
+    var sumH = 22 + 46 + 38 * (sumLines - 1) + 10 + (rd.verdict ? 26 + 34 : 0);
+    /* 네 구간 여백(헤더↔카드 / 카드↔키워드 / 키워드↔종합 / 종합↔푸터)을 같게 */
+    var HDR_BOTTOM = 240, FOOT_TOP = H - 72;
+    var G = (FOOT_TOP - HDR_BOTTOM - (ch + labelH + sumH)) / 4;
+    G = Math.max(46, Math.min(140, G));
+    var cardY = HDR_BOTTOM + G;
+    var GAP_CARDS_LABEL = G + 16, GAP_LABEL_SUM = G;
 
     var pending = rd.items.map(function (it, i) {
       return new Promise(function (resolve) {
@@ -246,7 +266,7 @@
     });
 
     return Promise.all(pending).then(function () {
-      var y = cardY + ch + 56;
+      var y = cardY + ch + GAP_CARDS_LABEL;
       ctx.textAlign = 'left';
       rd.items.forEach(function (it, i) {
         var x = startX + i * (cw + gap);
@@ -258,18 +278,17 @@
         wrap(ctx, it.keywords.join(' · '), x, y + 34, cw, 26);
         ctx.fillStyle = P.dim;
         ctx.font = '400 18px "Pretendard Variable", Pretendard, sans-serif';
-        wrap(ctx, it.reversed ? '역방향' : '정방향', x, y + 34 + 30 * Math.ceil(it.keywords.join(' · ').length / 9), cw, 24);
-      });
+        wrap(ctx, it.reversed ? '역방향' : '정방향', x, y + 34 + 30 * kwLines, cw, 24);      });
 
-      var sy = y + 196;
+      var sy = y + labelH + GAP_LABEL_SUM + 6;    // 포지션 글자 상단 보정(16) - 종합 글자 상단 보정(22)
       ctx.fillStyle = P.text;
       ctx.font = '600 30px "Pretendard Variable", Pretendard, sans-serif';
       ctx.fillText('종합', 64, sy);
       ctx.fillStyle = P.dim;
-      ctx.font = '400 24px "Pretendard Variable", Pretendard, sans-serif';
+      ctx.font = SF;
       wrap(ctx, rd.summary, 64, sy + 46, W - 128, 38);
       if (rd.verdict) {
-        var vy = sy + 46 + 38 * Math.ceil(rd.summary.length / 34) + 20;
+        var vy = sy + 46 + 38 * (sumLines - 1) + 26 + 34;
         ctx.fillStyle = P.accent;
         ctx.font = '700 34px "Pretendard Variable", Pretendard, sans-serif';
         ctx.fillText(rd.verdict.label, 64, vy);
@@ -279,6 +298,22 @@
       ctx.fillText('palja-compass · 참고용 해석입니다 (서버 전송 0)', 64, H - 56);
       return cv.toDataURL('image/png');
     });
+  }
+
+  /* wrap()과 같은 줄바꿈 규칙으로 줄 수만 센다 (높이 계산용) */
+  function countLines(ctx, text, maxW) {
+    var words = String(text).split(' '), line = '', lines = 1;
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxW && line) { line = words[i]; lines++; }
+      else line = test;
+      while (ctx.measureText(line).width > maxW && line.length > 1) {
+        var cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+        line = line.slice(cut); lines++;
+      }
+    }
+    return lines;
   }
 
   function wrap(ctx, text, x, y, maxW, lh) {

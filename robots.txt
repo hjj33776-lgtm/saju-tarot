@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://hjj33776-lgtm.github.io/saju-tarot/sitemap.xml
+Sitemap: https://saju.pickteller.com/sitemap.xml
