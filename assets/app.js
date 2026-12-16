@@ -208,6 +208,8 @@
       } else {
         html += '표준시를 그대로 써서 시주를 정합니다(태양시는 참고로 ' + esc(chart.meta.trueSolarText.split(' ')[1]) + ').';
       }
+      if (opts.termBasis === 'trueSolar') html += ' 절기(년주·월주) 판정도 진태양시 기준으로 비교합니다.';
+      else html += ' 절기 판정은 표준시 기준입니다(옵션에서 변경 가능).';
       if (near && Math.abs(near.gap) <= 40) {
         html += ' <b style="color:var(--warn)">절입 경계 주의</b> — ' + near.name + ' ' + near.text.slice(11) +
           (near.gap >= 0 ? ' 이후 ' : ' 이전 ') + Math.abs(Math.round(near.gap)) + '분입니다.';
@@ -217,7 +219,7 @@
   }
 
   /* ── 사주 렌더 ────────────────────────── */
-  function shortDate(d) { return "'" + String(d.y).slice(2) + '.' + d.m; }
+  function shortDate(d) { return d.y >= 2100 ? d.y + '.' + d.m : "'" + String(d.y).slice(2) + '.' + d.m; }
   function chartAt(ms, input) {
     var p = S.partsKST(ms);
     var inp = Object.assign({}, input, {
@@ -365,6 +367,10 @@
       '<p class="hint">용신 후보 <b>' + y.primaryName + '</b> · 희신 <b>' + y.secondaryName + '</b> — ' + esc(y.reason) + '</p>' +
       '<p class="ynote">' + esc(y.note) + '</p></div></div>' +
 
+      (chart.resolved && chart.resolved.warnings && chart.resolved.warnings.length
+        ? '<div class="warnbox"><b>시계 보정</b> — ' + chart.resolved.warnings.map(esc).join(' ') +
+          ' 기록 시각 ' + chart.meta.clockText.slice(11) + ' → 실제 표준시 기준으로 계산했습니다.</div>' : '') +
+      (chart.meta.hourKnown ? '' : '<div class="warnbox"><b>시주 미상</b> — 아래 해석과 대운은 정오(12:00)를 임시 기준으로 계산한 결과입니다. 시간을 알면 결과가 달라질 수 있습니다.</div>') +
       '<div class="panel block"><h3><span class="k">해석</span>근거를 붙인 카드</h3><div class="read-grid">' + cards + '</div></div>' +
 
       '<div class="panel block"><h3><span class="k">대운</span>10년 흐름</h3>' +
@@ -744,7 +750,7 @@
       if (custom) custom.hidden = lonSel.value !== 'custom';
       timeHint();
     };
-    ['bh', 'bmin', 'jasi', 'trueSolar'].forEach(function (id) {
+    ['bh', 'bmin', 'jasi', 'trueSolar', 'termBasis'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.onchange = timeHint;
     });
     $('#noHour').onchange = function () {

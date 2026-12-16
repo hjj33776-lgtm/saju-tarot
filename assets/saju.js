@@ -377,10 +377,10 @@
     };
     if (level === '신강') {
       primary = jaeEl; secondary = weighted[gwanEl] >= weighted[sikEl] ? gwanEl : sikEl;
-      reason = '일간 ' + EL[myEl] + ' 기운이 강한 편(' + score + '점, ' + monthNote + ')이라 기운을 빼거나 눌러 주는 쪽이 균형에 가깝습니다. 재성 ' + EL[primary] + '을 먼저 보고, 다음으로 ' + EL[secondary] + '을 봅니다.';
+      reason = '일간 ' + EL[myEl] + ' 기운이 강한 편(' + score + '점, ' + monthNote + ')이라 기운을 빼거나 눌러 주는 쪽이 균형에 가깝습니다. 재성 ' + josa(EL[primary], '을', '를') + ' 먼저 보고, 다음으로 ' + josa(EL[secondary], '을', '를') + ' 봅니다.';
     } else if (level === '신약') {
       primary = inEl; secondary = myEl;
-      reason = '일간 ' + EL[myEl] + ' 기운이 약한 편(' + score + '점, ' + monthNote + ')이라 생해 주고 함께 서 주는 쪽이 균형에 가깝습니다. 인성 ' + EL[primary] + '을 먼저 보고, 다음으로 비겁 ' + EL[secondary] + '을 봅니다.';
+      reason = '일간 ' + EL[myEl] + ' 기운이 약한 편(' + score + '점, ' + monthNote + ')이라 생해 주고 함께 서 주는 쪽이 균형에 가깝습니다. 인성 ' + josa(EL[primary], '을', '를') + ' 먼저 보고, 다음으로 비겁 ' + josa(EL[secondary], '을', '를') + ' 봅니다.';
     } else {
       primary = worst; secondary = weighted[jaeEl] > weighted[gwanEl] ? gwanEl : jaeEl;
       reason = '일간 세력이 중화에 가깝습니다(' + score + '점). 대신 ' + EL[worst] + ' 기운이 가장 적어(가중 ' + weighted[worst].toFixed(1) + ') 그 자리를 채우는 쪽이 자연스럽습니다.';
@@ -656,8 +656,8 @@
     var fills = [];
     var minA = 0, minB = 0;
     for (var i = 1; i < 5; i++) { if (a.weighted[i] < a.weighted[minA]) minA = i; if (b.weighted[i] < b.weighted[minB]) minB = i; }
-    if (b.weighted[minA] >= 1.2) { score += 6; fills.push('상대가 내 부족한 ' + EL[minA] + '을 채워 줍니다(b ' + EL[minA] + ' ' + b.weighted[minA].toFixed(1) + ')'); }
-    if (a.weighted[minB] >= 1.2) { score += 6; fills.push('내가 상대의 부족한 ' + EL[minB] + '을 채워 줍니다(a ' + EL[minB] + ' ' + a.weighted[minB].toFixed(1) + ')'); }
+    if (b.weighted[minA] >= 1.2) { score += 6; fills.push('상대가 내 부족한 ' + josa(EL[minA], '을', '를') + ' 채워 줍니다(b ' + EL[minA] + ' ' + b.weighted[minA].toFixed(1) + ')'); }
+    if (a.weighted[minB] >= 1.2) { score += 6; fills.push('내가 상대의 부족한 ' + josa(EL[minB], '을', '를') + ' 채워 줍니다(a ' + EL[minB] + ' ' + a.weighted[minB].toFixed(1) + ')'); }
     if (a.counts[0] + b.counts[0] >= 3) { score += 3; fills.push('두 사람 모두 목 기운이 있어 시작하는 힘이 겹칩니다'); }
 
     // 같은 오행 과다
