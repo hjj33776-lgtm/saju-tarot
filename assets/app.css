@@ -460,6 +460,12 @@ footer{margin-top:30px;border-top:1px solid var(--line);background:linear-gradie
 .foot-legal{font-size:11.5px;color:var(--muted2);max-width:62ch;line-height:1.65}
 .foot-legal b{color:var(--text2)}
 .pf-family{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:9px}
+/* 12칩이 줄마다 고르게 떨어지도록 열 수를 12의 약수로 고정(1·2·3·4·6) */
+@media (min-width:420px){.pf-family{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:560px){.pf-family{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:760px){.pf-family{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1000px){.pf-family{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1240px){.pf-family{gap:10px}}
 .pf-tool{display:flex;align-items:center;gap:9px;padding:10px;border-radius:13px;background:var(--panel);
   border:1px solid var(--line);text-decoration:none;transition:.2s var(--ease);min-width:0}
 .pf-tool:hover{background:var(--panel2);border-color:var(--line-strong);transform:translateY(-2px)}
