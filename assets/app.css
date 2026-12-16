@@ -506,6 +506,13 @@ footer{margin-top:30px;border-top:1px solid var(--line);background:linear-gradie
   .ps-box h3{font-size:8.6pt;margin:0 0 1mm}
   .ps-box p{font-size:7.8pt;color:#222;line-height:1.45}
   .ps-box .evp{font-size:6.8pt;color:#555;border-top:.4pt dotted #bbb;padding-top:1mm;margin-top:1mm}
+  .ps-card p{font-size:7.4pt;color:#222;line-height:1.42;margin:.6mm 0 0}
+  .ps-card p b{font-size:6.8pt;color:#000}
+  .ps-card p.ps-cav{color:#7a4a00}
+  .ps-points{list-style:none;margin:1.4mm 0 0;padding:0}
+  .ps-points li{font-size:7.6pt;color:#222;line-height:1.45;margin-top:.8mm}
+  .ps-points li b{display:inline-block;min-width:9mm;font-size:7.2pt;color:#000}
+  .ps-box p.ps-do{margin-top:1.4mm;font-size:7.6pt}
   .ps-cards{display:grid;grid-template-columns:1fr 1fr;gap:1.6mm}
   .ps-card{border:.6pt solid #bbb;border-radius:1.5mm;padding:1.8mm;page-break-inside:avoid}
   .ps-card h3{font-size:8.4pt;margin:0 0 .8mm}

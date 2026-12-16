@@ -449,6 +449,7 @@
     sheet.innerHTML = html;
     window.print();
   }
+  function stripTags(t) { return String(t || '').replace(/<[^>]*>/g, ''); }
   function printTarot(rd) {
     var cards = rd.items.map(function (it) {
       return '<div class="ps-tc">' + ART.cardFace(it.card, { theme: 'editorial', reversed: it.reversed, suffix: 'pr' }) +
@@ -459,9 +460,21 @@
       '<div class="ps-tarot-cards">' + cards + '</div>' +
       '<div class="ps-sec"><h2>카드별 해석</h2><div class="ps-cards">' + rd.items.map(function (it) {
         return '<div class="ps-card"><h3>' + esc(it.position) + ' — ' + esc(it.card.ko) + ' (' + (it.reversed ? '역방향' : '정방향') + ')</h3>' +
-          '<p>' + esc(it.text) + '</p><div class="evp">' + esc(it.keywords.join('·')) + '</div></div>';
+          '<p><b>① 핵심 상징</b> ' + esc(it.symbol) + '</p>' +
+          '<p><b>② 이 자리에서</b> ' + esc(stripTags(it.fit)) + '</p>' +
+          '<p><b>③ 오늘 할 일</b> ' + esc(it.advice || '') + '</p>' +
+          (it.caution ? '<p class="ps-cav">' + esc(it.caution) + '</p>' : '') +
+          '<div class="evp">' + esc(it.keywords.join('·')) + '</div></div>';
       }).join('') + '</div></div>' +
-      '<div class="ps-sec"><h2>종합' + (rd.verdict ? ' — ' + esc(rd.verdict.label) : '') + '</h2><div class="ps-box"><p>' + esc(rd.summary) + (rd.verdict ? ' ' + esc(rd.verdict.text) : '') + '</p></div></div>' +
+      '<div class="ps-sec"><h2>종합' + (rd.verdict ? ' — ' + esc(rd.verdict.label) : '') + '</h2><div class="ps-box"><p>' + esc(rd.summary) + (rd.verdict ? ' ' + esc(rd.verdict.text) : '') + '</p>' +
+        '<ul class="ps-points">' +
+        '<li><b>흐름</b> ' + esc(rd.flow || '') + '</li>' +
+        '<li><b>균형</b> ' + esc(rd.balance || '') + '</li>' +
+        '<li><b>결론</b> ' + esc(rd.conclusion || '') + '</li>' +
+        '<li><b>주의</b> ' + esc(rd.mistake || '') + '</li>' +
+        '</ul>' +
+        ((rd.actions && rd.actions.length) ? '<p class="ps-do"><b>오늘 바로 할 일</b> ' + rd.actions.map(esc).join(' / ') + '</p>' : '') +
+        '</div></div>' +
       '<div class="ps-foot">팔자나침반 · 참고용 해석입니다. 카드 아트는 자체 제작 SVG이며, 뽑은 카드는 서버로 전송되지 않습니다.</div>';
     $('#printSheet').innerHTML = html;
     window.print();
