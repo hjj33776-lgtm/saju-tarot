@@ -213,13 +213,15 @@
     rg.addColorStop(0, P.accent + '33'); rg.addColorStop(1, 'transparent');
     ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = P.text;
-    ctx.font = '600 34px Pretendard, sans-serif';
-    ctx.fillText('팔자나침반 · 타로', 64, 96);
-    ctx.font = '700 62px Pretendard, sans-serif';
+    ctx.strokeStyle = P.line; ctx.globalAlpha = .5; ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, W - 56, H - 56); ctx.globalAlpha = 1;
+    ctx.fillStyle = P.line;
+    ctx.font = '600 26px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.fillText('팔자나침반 · 타로', 64, 92);
+    ctx.font = '700 62px "Pretendard Variable", Pretendard, sans-serif';
     ctx.fillText(rd.spread.name, 64, 176);
     ctx.fillStyle = P.dim;
-    ctx.font = '400 28px Pretendard, sans-serif';
+    ctx.font = '400 28px "Pretendard Variable", Pretendard, sans-serif';
     var today = new Date();
     ctx.fillText(today.getFullYear() + '. ' + (today.getMonth() + 1) + '. ' + today.getDate() + ' · ' + rd.spread.desc, 64, 224);
 
@@ -228,7 +230,7 @@
     var cw = Math.min(230, (W - 128 - gap * (n - 1)) / n);
     var ch = cw * 400 / 240;
     var startX = (W - (cw * n + gap * (n - 1))) / 2;
-    var cardY = 300;
+    var cardY = 286;
 
     var pending = rd.items.map(function (it, i) {
       return new Promise(function (resolve) {
@@ -249,43 +251,47 @@
       rd.items.forEach(function (it, i) {
         var x = startX + i * (cw + gap);
         ctx.fillStyle = P.accent;
-        ctx.font = '600 22px Pretendard, sans-serif';
+        ctx.font = '600 22px "Pretendard Variable", Pretendard, sans-serif';
         ctx.fillText(it.position, x, y);
         ctx.fillStyle = P.text;
-        ctx.font = '500 21px Pretendard, sans-serif';
+        ctx.font = '500 21px "Pretendard Variable", Pretendard, sans-serif';
         wrap(ctx, it.keywords.join(' · '), x, y + 34, cw, 26);
         ctx.fillStyle = P.dim;
-        ctx.font = '400 18px Pretendard, sans-serif';
+        ctx.font = '400 18px "Pretendard Variable", Pretendard, sans-serif';
         wrap(ctx, it.reversed ? '역방향' : '정방향', x, y + 34 + 30 * Math.ceil(it.keywords.join(' · ').length / 9), cw, 24);
       });
 
-      var sy = y + 190;
+      var sy = y + 196;
       ctx.fillStyle = P.text;
-      ctx.font = '600 30px Pretendard, sans-serif';
+      ctx.font = '600 30px "Pretendard Variable", Pretendard, sans-serif';
       ctx.fillText('종합', 64, sy);
       ctx.fillStyle = P.dim;
-      ctx.font = '400 24px Pretendard, sans-serif';
+      ctx.font = '400 24px "Pretendard Variable", Pretendard, sans-serif';
       wrap(ctx, rd.summary, 64, sy + 46, W - 128, 38);
       if (rd.verdict) {
         var vy = sy + 46 + 38 * Math.ceil(rd.summary.length / 34) + 20;
         ctx.fillStyle = P.accent;
-        ctx.font = '700 34px Pretendard, sans-serif';
+        ctx.font = '700 34px "Pretendard Variable", Pretendard, sans-serif';
         ctx.fillText(rd.verdict.label, 64, vy);
       }
       ctx.fillStyle = P.dim;
-      ctx.font = '400 20px Pretendard, sans-serif';
+      ctx.font = '400 20px "Pretendard Variable", Pretendard, sans-serif';
       ctx.fillText('palja-compass · 참고용 해석입니다 (서버 전송 0)', 64, H - 56);
       return cv.toDataURL('image/png');
     });
   }
 
   function wrap(ctx, text, x, y, maxW, lh) {
-    var line = '', yy = y;
-    for (var i = 0; i < text.length; i++) {
-      var test = line + text[i];
-      if (ctx.measureText(test).width > maxW && line) {
-        ctx.fillText(line, x, yy); line = text[i]; yy += lh;
-      } else line = test;
+    var words = String(text).split(' '), line = '', yy = y;
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, yy); line = words[i]; yy += lh; }
+      else line = test;
+      while (ctx.measureText(line).width > maxW) {  // 공백 없는 긴 토막은 글자 단위로
+        var cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+        ctx.fillText(line.slice(0, cut), x, yy); yy += lh; line = line.slice(cut);
+      }
     }
     if (line) ctx.fillText(line, x, yy);
   }

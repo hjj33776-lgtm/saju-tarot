@@ -100,7 +100,7 @@ select,input,button,textarea{font-family:inherit}
 .tab.is-on{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 18px var(--glow)}
 .theme-switch{margin-left:auto;display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .th{display:flex;align-items:center;gap:6px;border:0;background:transparent;cursor:pointer;
-  padding:6px 10px;border-radius:10px;font-size:11.5px;font-weight:640;color:var(--muted);transition:.2s}
+  padding:8px 11px;min-height:38px;border-radius:10px;font-size:11.5px;font-weight:640;color:var(--muted);transition:.2s}
 .th i{width:12px;height:12px;border-radius:50%;display:block;border:1px solid rgba(255,255,255,.25)}
 .th[data-theme-btn="gold"] i{background:linear-gradient(135deg,#F3D79C,#B8752C)}
 .th[data-theme-btn="editorial"] i{background:linear-gradient(135deg,#FBF5E8,#A8543C)}
@@ -208,7 +208,8 @@ select:disabled{opacity:.45;cursor:not-allowed}
 .seg-btn.is-on{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px var(--glow)}
 .seg.small .seg-btn{font-size:13px;padding:7px 16px}
 .chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;font-weight:600}
-.chk input{width:17px;height:17px;accent-color:var(--accent)}
+.chk{padding:4px 0;min-height:34px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
 .time-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .time-row select{width:auto;min-width:78px;padding:11px 30px 11px 12px}
 .time-row .colon{color:var(--muted2);font-weight:700}
@@ -566,3 +567,7 @@ footer{margin-top:30px;border-top:1px solid var(--line);background:linear-gradie
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:var(--panel2);
+  border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.ticks a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
