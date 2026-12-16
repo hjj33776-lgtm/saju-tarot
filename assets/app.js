@@ -128,12 +128,20 @@
     ['bmin', 'amin', 'bmin2'].forEach(function (id) { var el = document.getElementById(id); if (el) el.innerHTML = minOpts.join(''); });
     ['bd', 'ad', 'bd2'].forEach(function (id) { fillDays(id); });
   }
-  function fillDays(id) {
+  var DAY_IDS = { bd: ['by', 'bm'], ad: ['ay', 'am'], bd2: ['by2', 'bm2'] };
+  function fillDays(id, lunar) {
     var el = document.getElementById(id); if (!el) return;
     var cur = el.value || 17;
-    var max = state.calendar === 'lunar' ? 30 : new Date(2000, (parseInt((document.getElementById(id.replace('d', 'm')) || {}).value || 2, 10)), 0).getDate();
+    var pair = DAY_IDS[id] || ['by', 'bm'];
+    var y = parseInt((document.getElementById(pair[0]) || {}).value || 2000, 10);
+    var m = parseInt((document.getElementById(pair[1]) || {}).value || 2, 10);
+    var lunarMode = typeof lunar === 'boolean' ? lunar : (id === 'bd' ? state.calendar === 'lunar' : false);
+    var max = lunarMode ? 30 : new Date(Date.UTC(y, m, 0)).getUTCDate();
     var opts = '';
-    for (var i = 1; i <= max; i++) opts += '<option value="' + i + '"' + (String(i) === String(cur) || (!cur && i === 17) ? ' selected' : '') + '>' + i + '일</option>';
+    for (var i = 1; i <= max; i++) {
+      var sel = String(i) === String(cur) || (!cur && i === 17) || (parseInt(cur, 10) > max && i === max);
+      opts += '<option value="' + i + '"' + (sel ? ' selected' : '') + '>' + i + '일</option>';
+    }
     el.innerHTML = opts;
   }
 
@@ -158,7 +166,8 @@
       gender: state.gender,
       longitude: lon,
       trueSolar: $('#trueSolar').checked,
-      jasi: $('#jasi').value
+      jasi: $('#jasi').value,
+      termBasis: $('#termBasis') ? $('#termBasis').value : 'std'
     };
   }
   function dateHint() {
@@ -208,6 +217,7 @@
   }
 
   /* ── 사주 렌더 ────────────────────────── */
+  function shortDate(d) { return "'" + String(d.y).slice(2) + '.' + d.m; }
   function chartAt(ms, input) {
     var p = S.partsKST(ms);
     var inp = Object.assign({}, input, {
@@ -257,7 +267,7 @@
         '<div class="pko">' + S.STEM_KO[p.stem] + S.EL[stemEl(p.stem)] + '</div>' +
         '<div class="phz ' + el(branchEl(p.branch)) + '">' + S.BRANCHES[p.branch] + '</div>' +
         '<div class="pko">' + S.BRANCH_KO[p.branch] + S.EL[branchEl(p.branch)] + '</div>' +
-        '<div class="pji">지장간 ' + jj + '<br>지지 ' + (chart.branchGods[i] || '') + '</div>' +
+        '<div class="pji">지장간(정기부터) ' + jj + '<br>지지 ' + (chart.branchGods[i] || '') + '</div>' +
         '<div class="pus">' + (chart.unseong[i] || '') + '</div>' +
         '</div>');
     });
@@ -304,7 +314,7 @@
       var now = dw.current && dw.current.n === d.n;
       return '<div class="dw-cell' + (now ? ' now' : '') + '"><div class="age">' + d.fromAge + '~' + d.toAge + '세</div>' +
         '<div class="hz">' + S.ganji(d.stem, d.branch) + '</div><div class="god">' + d.god + '</div>' +
-        '<div class="yr">' + d.fromDate.y + '~' + (d.fromDate.y + 10) + '</div></div>';
+        '<div class="yr">' + shortDate(d.fromDate) + '~' + shortDate({ y: d.fromDate.y + 10, m: d.fromDate.m }) + '</div></div>';
     }).join('');
 
     // 세운
@@ -363,7 +373,7 @@
       '<span>기준 절기 <b>' + dw.term.name + ' ' + dw.term.kst.y + '.' + pad(dw.term.kst.m) + '.' + pad(dw.term.kst.d) + '</b> (출생과 ' + dw.diffDays + '일 차 ÷ 3)</span>' +
       '<span>대운 시작 <b>' + dw.startDate.y + '년 ' + dw.startDate.m + '월</b>' + (dw.entered ? '' : ' (아직 미진입)') + '</span></div>' +
       '<div class="dw-wrap"><div class="dw">' + dwCells + '</div></div>' +
-      '<p class="hint">대운은 월주에서 순행·역행으로 10년마다 옮겨 갑니다. 지금 나이 구간이 강조되어 있습니다.</p></div>' +
+      '<p class="hint">대운은 월주에서 순행·역행으로 10년마다 옮겨 갑니다. 지금 나이 구간이 강조되어 있습니다. 표는 좌우로 밀어서 볼 수 있습니다.</p></div>' +
 
       '<div class="panel block"><h3><span class="k">세운</span>신년운세</h3><div class="sw-grid">' + sw + '</div></div>' +
 
@@ -558,6 +568,15 @@
     $$('.fan-card', fan).forEach(function (b) {
       b.onclick = function () { onPick(parseInt(b.dataset.i, 10)); };
     });
+    fan.onkeydown = function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var list = $$('.fan-card:not(.picked)', fan);
+      if (!list.length) return;
+      var idx = list.indexOf(document.activeElement);
+      e.preventDefault();
+      var next = e.key === 'ArrowRight' ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
+      list[next < 0 ? 0 : next].focus();
+    };
     updateFanNote();
     if (keepPicks) renderSlots();
   }
@@ -567,6 +586,8 @@
     if (!rec) return;
     renderFan();
     renderSlots();
+    var nextCard = $('.fan-card:not(.picked)');
+    if (nextCard) nextCard.focus();
     if (state.session.picks.length === state.session.spread.cards) {
       $('#flipBtn').hidden = false;
       $('#stageTitle').textContent = '준비되었습니다';
@@ -619,7 +640,7 @@
       '<div class="rd-head"><div><h2>' + esc(rd.spread.name) + ' 리딩</h2>' +
       '<p class="sub">' + esc(rd.spread.desc) + ' · ' + rd.items.length + '장 · ' + new Date().toLocaleDateString('ko-KR') + '</p></div>' +
       '<div class="tags"><span class="tag on">메이저 ' + rd.majors + '</span><span class="tag">역방향 ' + rd.reversals + '</span>' +
-      (rd.domSuit ? '<span class="tag">' + window.PC_TAROT.SUITS.filter(function (s) { return s.key === rd.domSuit.key; })[0].ko + ' 우세</span>' : '') + '</div></div>' +
+      (rd.domSuit && !rd.domSuit.tie ? '<span class="tag">' + window.PC_TAROT.SUITS.filter(function (s) { return s.key === rd.domSuit.key; })[0].ko + ' 우세</span>' : '') + '</div></div>' +
       (rd.verdict ? '<div class="verdict ' + rd.verdict.tone + '"><span class="v-label">' + esc(rd.verdict.label) + '</span><p>' + esc(rd.verdict.text) + '</p></div>' : '') +
       '<div class="panel"><h3 style="font-size:15px;margin-bottom:10px">종합</h3><p class="rd-summary">' + esc(rd.summary) + '</p>' +
       '<div class="ev" style="margin-top:14px"><span class="ev-lbl">근거</span>' + rd.evidence.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div></div>' +
@@ -708,7 +729,15 @@
     bindGender('#agSeg', 'a');
     bindGender('#bgSeg', 'b');
 
-    ['by', 'bm', 'bd'].forEach(function (id) { var el = document.getElementById(id); if (el) el.onchange = function () { if (id === 'bm') fillDays('bd'); dateHint(); timeHint(); }; });
+    var datePairs = [['by', 'bm', 'bd', true], ['ay', 'am', 'ad', false], ['by2', 'bm2', 'bd2', false]];
+    datePairs.forEach(function (pair) {
+      pair.slice(0, 2).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.onchange = function () { fillDays(pair[2], pair[3] ? state.calendar === 'lunar' : false); dateHint(); timeHint(); };
+      });
+      var dEl = document.getElementById(pair[2]);
+      if (dEl) dEl.onchange = function () { dateHint(); timeHint(); };
+    });
     var lonSel = $('#lon');
     if (lonSel) lonSel.onchange = function () {
       var custom = $('#lonCustom');

@@ -67,6 +67,17 @@
     return rec;
   }
 
+  function hasBatchim(w) {
+    var c = w.charCodeAt(w.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return false;
+    return (c - 0xAC00) % 28 !== 0;
+  }
+  function josa(w, a, b) { return w + (hasBatchim(w) ? a : b); }
+
+  /* 예스/노 판정 — 정·역방향 + 카드 난이도 + 메이저 가중치를 함께 본다.
+   * 단정하지 않기 위해 '판단 유보' 구간을 둔다. */
+  var NO_LEAN = { m13: 1, m15: 1, m16: 1, m18: 1, s3: 1, s5: 1, s8: 1, s9: 1, s10: 1, c5: 1, c8: 1, p5: 1, w5: 1, w10: 1, w7: 1 };
+
   function dominant(list) {
     var m = {};
     list.forEach(function (x) { m[x] = (m[x] || 0) + 1; });
@@ -81,6 +92,7 @@
     var revs = picks.filter(function (p) { return p.reversed; }).length;
     var suits = picks.filter(function (p) { return p.card.suit; }).map(function (p) { return p.card.suit; });
     var domSuit = suits.length ? dominant(suits) : null;
+    if (domSuit && domSuit.n === 1 && suits.length > 1) domSuit.tie = true;
     var elList = picks.map(function (p) { return p.card.el; });
     var domEl = dominant(elList);
 
@@ -98,13 +110,20 @@
       '메이저': '큰 흐름(메이저)이 중심입니다. 내 의지보다 판 자체가 움직이는 국면이라, 저항보다 방향 파악이 이롭습니다.'
     };
 
+    var POS_HINT = {
+      '오늘의 결': '오늘 하루는 ', '지금의 나': '지금의 내 자리에서는 ', '상대 쪽 기류': '상대 쪽 분위기로는 ',
+      '다가올 지점': '앞으로 다가올 지점은 ', '지금의 흐름': '지금 흐름은 ', '새는 곳': '새는 지점은 ',
+      '나아질 길': '나아질 길은 ', '현재 자리': '현재 자리는 ', '걸림돌': '걸림돌은 ', '다음 선택': '다음 선택은 ',
+      '이 질문의 답': '이 질문에는 ', 'A를 택하면': 'A를 택하면 ', 'B를 택하면': 'B를 택하면 ',
+      '시작': '시작은 ', '과정': '과정은 ', '방해': '방해는 ', '도움': '도움은 ', '결과': '결과는 '
+    };
     var items = picks.map(function (p, i) {
       var c = p.card;
       return {
         index: i, position: session.spread.positions[i] || (i + 1) + '번째',
         card: c, reversed: p.reversed,
         keywords: p.reversed ? c.rev : c.up,
-        text: p.reversed ? c.revText : c.upText,
+        text: (POS_HINT[session.spread.positions[i]] || '') + (p.reversed ? c.revText : c.upText),
         label: c.ko + (p.reversed ? ' (역방향)' : ' (정방향)')
       };
     });
@@ -118,20 +137,29 @@
     }
     if (domSuit) lines.push(SUIT_MEAN[domSuit.key]);
     else lines.push(EL_MEAN[domEl.key] || '');
-    if (revs === picks.length) lines.push('전부 역방향입니다. 겉으로 나아가는 힘보다 안으로 정리하는 힘이 필요한 때입니다. 미뤄 둔 것을 먼저 정리하세요.');
-    else if (revs > 0) lines.push('역방향 ' + revs + '장이 섞였습니다. 지연·회피·내면의 문제가 결과를 늦추고 있다는 신호입니다.');
+    if (revs > 0) {
+      var revList = items.filter(function (it) { return it.reversed; })
+        .map(function (it) { return it.card.ko + '=' + it.card.rev[0]; });
+      lines.push('역방향 ' + revs + '장(' + revList.join(', ') + ')은 각 카드의 역방향 의미로 읽습니다. 무조건 나쁜 뜻이 아니라, 그 자리의 힘이 안쪽으로 돌아 있다는 표시입니다.');
+    }
 
     var verdict = null;
     if (session.spread.id === 'yesno' && picks.length === 1) {
       var p0 = picks[0], c0 = p0.card;
-      var strength = c0.type === 'major' ? 2 : 1;
-      if (!p0.reversed) {
-        verdict = strength === 2 ? { label: '예 쪽 — 힘이 실린 신호', tone: 'yes',
-          text: '메이저 ' + c0.ko + '가 정방향입니다. 조건이 하나 붙습니다: ' + c0.up[0] + '을 실제 행동으로 옮길 때 그 신호가 살아납니다.' }
-          : { label: '예 쪽', tone: 'yes', text: c0.ko + ' 정방향 — 방향은 맞습니다. 다만 ' + c0.up[0] + '을 챙기지 않으면 흐려집니다.' };
-      } else {
+      var score = (p0.reversed ? -1 : 1) + (NO_LEAN[c0.id] ? -1 : 0) + (c0.type === 'major' ? 0.5 : 0);
+      var kw = p0.reversed ? c0.rev[0] : c0.up[0];
+      if (score >= 1) {
+        verdict = { label: '예 쪽', tone: 'yes',
+          text: josa(c0.ko, '이', '가') + ' ' + (p0.reversed ? '역방향' : '정방향') + '입니다. 핵심은 ' + kw +
+            ' — 이걸 실제 행동으로 옮길 때 그 신호가 살아납니다. 확정 답이 아니라 한 가지 관점으로 읽어 주세요.' };
+      } else if (score <= -1) {
         verdict = { label: '지금은 아닌 쪽', tone: 'no',
-          text: c0.ko + ' 역방향 — 같은 질문을 뒤집어 볼 신호입니다. ' + c0.rev[0] + '이 원인이라면 조건을 바꾸지 않는 한 흐름은 비슷합니다. 판단은 미뤄도 됩니다.' };
+          text: josa(c0.ko, '이', '가') + ' ' + (p0.reversed ? '역방향' : '정방향') + ' — "' + kw +
+            '"이 먼저라는 신호입니다. 조건을 바꾸지 않으면 같은 흐름이 반복되기 쉬우니, 판단을 미루거나 조건을 다시 세워 보세요.' };
+      } else {
+        verdict = { label: '판단 유보', tone: '',
+          text: josa(c0.ko, '이', '가') + ' ' + (p0.reversed ? '역방향' : '정방향') + '으로 예/아니오가 갈리는 카드입니다. "' + kw +
+            '"가 지금의 핵심이니, 이 조건이 해결되는지 먼저 확인하세요.' };
       }
     }
 

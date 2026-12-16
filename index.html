@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>팔자나침반 — 정통 만세력 사주 + 78장 타로 (무료·서버 전송 0)</title>
-<meta name="description" content="생년월일시 하나로 사주 8글자·십신·오행·대운·2026 신년운세·궁합까지 근거와 함께. 78장 웨이트 타로를 직접 섞고 뽑는 인터랙티브 리딩. 모든 계산은 브라우저에서, 입력값 서버 전송 0.">
+<title>팔자나침반 — 정통 만세력 사주 + 78장 타로 (무료·입력값 서버 전송 0)</title>
+<meta name="description" content="생년월일시 하나로 사주 8글자·십신·오행·대운·신년운세·궁합까지 근거와 함께. 78장 웨이트 타로를 직접 섞고 뽑는 인터랙티브 리딩. 계산은 브라우저에서, 입력값 서버 전송 0.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0B0814">
 <link rel="canonical" href="https://hjj33776-lgtm.github.io/saju-tarot/">
@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" href="assets/og.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="assets/app.css?v=20261216b">
+<link rel="stylesheet" href="assets/app.css?v=20261216c">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"팔자나침반","alternateName":"Palja Compass","applicationCategory":"LifestyleApplication","operatingSystem":"Web","inLanguage":"ko","url":"https://hjj33776-lgtm.github.io/saju-tarot/","description":"정통 만세력 사주 8글자·십신·대운·신년운세·궁합과 78장 웨이트 타로 리딩을 한 화면에서 제공하는 무료 웹 도구. 절기는 태양황경으로 계산하고 입력값은 서버로 전송하지 않습니다.","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
 </script>
@@ -55,7 +55,7 @@
       <div class="hero-copy">
         <p class="eyebrow">정통 만세력 · 웨이트 타로 78장</p>
         <h1>여덟 글자로 <em>지도</em>를,<br>한 장으로 <em>오늘</em>을</h1>
-        <p class="lede">생년월일시 하나로 사주 8글자와 십신, 대운, 2026·2027 신년운세, 두 사람 궁합까지 — 그리고 78장 카드를 직접 섞어 뽑는 타로까지. 모든 계산은 이 브라우저 안에서 끝나고, <b>입력값은 서버로 전송되지 않습니다.</b></p>
+        <p class="lede">생년월일시 하나로 사주 8글자와 십신, 대운, 신년운세, 두 사람 궁합까지 — 그리고 78장 카드를 직접 섞어 뽑는 타로까지. 모든 계산은 이 브라우저 안에서 끝나고, <b>입력값은 서버로 전송되지 않습니다.</b></p>
         <ul class="chips">
           <li>서버 전송 0</li>
           <li>가입·로그인 없음</li>
@@ -183,6 +183,14 @@
                 <p class="hint">국내 출생은 위 목록에서 고르세요. 해외 출생이면 동경 기준 경도를 직접 넣으세요(서경은 음수). 시간대 이력은 한국 표준시 기준으로만 보정합니다.</p>
               </div>
               <div class="field">
+                <label for="termBasis">절기(년주·월주) 판정 기준</label>
+                <select id="termBasis">
+                  <option value="std">표준시 기준 (기본)</option>
+                  <option value="trueSolar">진태양시 기준</option>
+                </select>
+                <p class="hint">입춘·절입 시각을 어느 시계로 비교할지입니다. 만세력마다 다르며, 진태양시를 고르면 일·시주와 같은 시계로 통일됩니다.</p>
+              </div>
+              <div class="field">
                 <label for="jasi">자시 처리 (밤 11시~1시)</label>
                 <select id="jasi">
                   <option value="tong">통자시 — 23시에 일진 변경 (기본)</option>
@@ -206,7 +214,7 @@
               <li>24절기 입기 시각 — 태양 겉보기 황경(VSOP87)으로 계산</li>
               <li>음양력 변환 — 한국천문연구원 기준 데이터(1900~2050)</li>
               <li>사주 4주 · 십신 · 지장간 · 12운성</li>
-              <li>대운(순행·역행·대운수) · 세운 2026·2027</li>
+              <li>대운(순행·역행·대운수) · 세운 올해·내년·내후년</li>
               <li>오행 세력 · 신살 · 간이 억부 용신</li>
             </ul>
             <p class="mini-foot">모든 카드에 “왜 그렇게 읽혔는지” 근거 글자를 함께 붙입니다.</p>
@@ -476,6 +484,6 @@
 <script src="assets/tarot-data.js"></script>
 <script src="assets/tarot-art.js"></script>
 <script src="assets/tarot.js"></script>
-<script src="assets/app.js?v=20261216b"></script>
+<script src="assets/app.js?v=20261216c"></script>
 </body>
 </html>

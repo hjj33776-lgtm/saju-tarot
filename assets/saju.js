@@ -52,20 +52,40 @@
     return best;
   }
 
-  /* 한국 서머타임(1948~1960, 1987~1988) — 시계가 1시간 앞당겨져 있었다 */
-  var DST = [
-    ['1948-06-01', '1948-09-12'], ['1949-04-03', '1949-09-10'], ['1950-04-02', '1950-09-10'],
-    ['1951-05-06', '1951-09-09'], ['1955-05-05', '1955-09-11'], ['1956-05-20', '1956-09-30'],
-    ['1957-05-05', '1957-09-22'], ['1958-05-04', '1958-09-21'], ['1959-05-03', '1959-09-20'],
-    ['1960-05-01', '1960-09-13'], ['1987-05-10', '1987-10-11'], ['1988-05-08', '1988-10-09']
-  ];
+  /* 한국 서머타임 — tzdata(Asia/Seoul) ROK 규칙 기반.
+   *  1948-05-10~09-13, 1949-04-03~09-11, 1950-04-02~09-10, 1951-05-06~09-09,
+   *  1955-05-05~09-09, 1956-05-20~09-30, 1957~1960 매년 5월 첫 일요일~9월 18일 이후 첫 일요일,
+   *  1987~1988 매년 5월 둘째 일요일~10월 둘째 일요일
+   */
+  function nthSunday(y, m, n) {
+    var first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    var day = 1 + ((7 - first) % 7) + (n - 1) * 7;
+    return day;
+  }
+  function sundayOnOrAfter(y, m, day) {
+    var wd = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+    return day + ((7 - wd) % 7);
+  }
+  function dstRanges(y) {
+    var out = [], r;
+    if (y === 1948) out.push([[y, 5, 10], [y, 9, 13]]);
+    if (y === 1949) out.push([[y, 4, 3], [y, 9, 11]]);
+    if (y === 1950) out.push([[y, 4, 2], [y, 9, 10]]);
+    if (y === 1951) out.push([[y, 5, 6], [y, 9, 9]]);
+    if (y === 1955) out.push([[y, 5, 5], [y, 9, 9]]);
+    if (y === 1956) out.push([[y, 5, 20], [y, 9, 30]]);
+    if (y >= 1957 && y <= 1960) out.push([[y, 5, nthSunday(y, 5, 1)], [y, 9, sundayOnOrAfter(y, 9, 18)]]);
+    if (y >= 1987 && y <= 1988) out.push([[y, 5, nthSunday(y, 5, 2)], [y, 10, nthSunday(y, 10, 2)]]);
+    return out;
+  }
   function inDST(y, m, d) {
-    var key = y * 10000 + m * 100 + d;
-    for (var i = 0; i < DST.length; i++) {
-      var s = DST[i][0].split('-'), e = DST[i][1].split('-');
-      var sk = (+s[0]) * 10000 + (+s[1]) * 100 + (+s[2]);
-      var ek = (+e[0]) * 10000 + (+e[1]) * 100 + (+e[2]);
-      if (key >= sk && key <= ek) return DST[i];
+    var key = y * 10000 + m * 100 + d, rs = dstRanges(y);
+    for (var i = 0; i < rs.length; i++) {
+      var sk = rs[i][0][0] * 10000 + rs[i][0][1] * 100 + rs[i][0][2];
+      var ek = rs[i][1][0] * 10000 + rs[i][1][1] * 100 + rs[i][1][2];
+      if (key >= sk && key <= ek) {
+        return [rs[i][0].join('-'), rs[i][1].join('-')];
+      }
     }
     return null;
   }
@@ -119,9 +139,17 @@
   function fmtDate(p) { return p.y + '.' + pad(p.m) + '.' + pad(p.d); }
 
   /* ───────────── 입력 해석 ───────────── */
+  function isValidYmd(y, m, d) {
+    if (!(y >= 1900 && y <= 2050) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return false;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
   function resolveInput(inp) {
     var out = { warnings: [] };
     var sy = inp.y, sm = inp.m, sd = inp.d, lunarInfo = null;
+    if (inp.calendar !== 'lunar' && !isValidYmd(inp.y, inp.m, inp.d)) {
+      throw new Error('존재하지 않는 날짜입니다. 연·월·일을 다시 확인해 주세요. (예: 2월 29일은 윤년에만 있습니다)');
+    }
     if (inp.calendar === 'lunar') {
       var cal = new root.KoreanLunarCalendar();
       var ok = cal.setLunarDate(inp.y, inp.m, inp.d, !!inp.leap);
@@ -170,10 +198,14 @@
 
     // 판정용 벽시계: 진태양시 옵션
     var judge = trueSolar ? r.trueSolar : r.wall;
+    // 절기(년주·월주) 판정 기준: 표준시(기본) 또는 진태양시
+    var termBasis = inp.termBasis === 'trueSolar' ? 'trueSolar' : 'std';
+    var termInstant = termBasis === 'trueSolar' ? inst + Math.round(r.trueSolarOffsetMin) * 60000 : inst;
 
     // 년주: 입춘 기준
     var kstYear = r.wall.y;
     var terms = A.termsAround(inst);
+    var ipchunT = null;
     var ipchun = null, juls = [];
     for (var i = 0; i < terms.length; i++) {
       if (terms[i].name === '입춘' && terms[i].kst.y === kstYear) ipchun = terms[i];
@@ -181,13 +213,13 @@
         juls.push({ name: terms[i].name, monthIdx: JIE[j][1], ms: terms[i].ms, kst: terms[i].kst });
       }
     }
-    var sajuYear = ipchun && inst >= ipchun.ms ? kstYear : kstYear - 1;
+    var sajuYear = ipchun && termInstant >= ipchun.ms ? kstYear : kstYear - 1;
     var yearStem = ((sajuYear - 4) % 10 + 10) % 10;
     var yearBranch = ((sajuYear - 4) % 12 + 12) % 12;
 
     // 월주: 마지막 절(節)
     var lastJul = null;
-    for (var q = 0; q < juls.length; q++) if (juls[q].ms <= inst) lastJul = juls[q];
+    for (var q = 0; q < juls.length; q++) if (juls[q].ms <= termInstant) lastJul = juls[q];
     if (!lastJul) throw new Error('절기 계산 범위를 벗어났습니다.');
     var monthIdx = lastJul.monthIdx;
     var monthStem = (yearStem * 2 + 2 + monthIdx) % 10;
@@ -273,7 +305,8 @@
     });
 
     // 세운
-    var sewoon = [2026, 2027, 2028].map(function (y) {
+    var thisYear = new Date(Date.now() + 9 * 3600000).getUTCFullYear();
+    var sewoon = [thisYear, thisYear + 1, thisYear + 2].map(function (y) {
       var ys = ((y - 4) % 10 + 10) % 10, yb = ((y - 4) % 12 + 12) % 12;
       var g = tenGod(dayStem, ys);
       var gb = tenGod(dayStem, JIJANGAN[yb][0]);
@@ -303,18 +336,19 @@
         termSameDayNoHour: !r.hourKnown && (function () {
           var near = null;
           terms.forEach(function (t) {
-            var g = (inst - t.ms) / 60000;
+            var g = (termInstant - t.ms) / 60000;
             if (!near || Math.abs(g) < Math.abs(near.gap)) near = { name: t.name, gap: g, kst: t.kst, ms: t.ms };
           });
           if (!near) return null;
           var sameDay = near.kst.y === r.wall.y && near.kst.m === r.wall.m && near.kst.d === r.wall.d;
           return sameDay ? near : null;
         })(),
-        termGapMin: Math.round((inst - lastJul.ms) / 60000),
+        termGapMin: Math.round((termInstant - lastJul.ms) / 60000),
+        termBasis: termBasis,
         termNear: (function () {
           var best = null;
           terms.forEach(function (t) {
-            var g = (inst - t.ms) / 60000;
+            var g = (termInstant - t.ms) / 60000;
             if (!best || Math.abs(g) < Math.abs(best.gap)) best = { name: t.name, hanja: t.hanja, gap: g, text: fmtDateTime(t.kst) };
           });
           return best;
@@ -561,19 +595,19 @@
 
     var sw = c.sewoon[0], sw2 = c.sewoon[1];
     cards.push({
-      id: 'y2026', label: '2026', title: '병오년 — ' + sw.god + '의 해',
+      id: 'ythis', label: String(sw.year), title: ganji(sw.stem, sw.branch) + '년 — ' + sw.god + '의 해',
       body: sw.flow + (sw.relations.length ? ' ' + sw.relations.join(', ') + ' — 이 해에 움직임이 생기기 쉬운 지점입니다.' : ''),
       evidence: ev([
-        '2026 세운 ' + ganji(sw.stem, sw.branch) + ' (천간 ' + sw.god + ' · 지지 ' + sw.godBranch + ')',
+        sw.year + ' 세운 ' + ganji(sw.stem, sw.branch) + ' (천간 ' + sw.god + ' · 지지 ' + sw.godBranch + ')',
         sw.relations.join(' · ') || '일지·월지와 직접 충·합 없음',
         '일간 ' + STEMS[c.dayStem] + ' 기준 십신 판정'
       ])
     });
     cards.push({
-      id: 'y2027', label: '2027', title: '정미년 — ' + sw2.god + '의 해',
+      id: 'ynext', label: String(sw2.year), title: ganji(sw2.stem, sw2.branch) + '년 — ' + sw2.god + '의 해',
       body: sw2.flow + (sw2.relations.length ? ' ' + sw2.relations.join(', ') + '.' : ''),
       evidence: ev([
-        '2027 세운 ' + ganji(sw2.stem, sw2.branch) + ' (천간 ' + sw2.god + ' · 지지 ' + sw2.godBranch + ')',
+        sw2.year + ' 세운 ' + ganji(sw2.stem, sw2.branch) + ' (천간 ' + sw2.god + ' · 지지 ' + sw2.godBranch + ')',
         sw2.relations.join(' · ') || '일지·월지와 직접 충·합 없음'
       ])
     });
@@ -654,7 +688,8 @@
   function today(chart, nowMs) {
     var now = nowMs || Date.now();
     var p = partsKST(now);
-    var d = dayGanjiFromJdn(jdn(p.y, p.m, p.d));
+    var shift = chart && chart.jasi === 'tong' && p.h >= 23 ? 1 : 0;
+    var d = dayGanjiFromJdn(jdn(p.y, p.m, p.d) + shift);
     var god = tenGod(chart.dayStem, d.stem);
     var godB = tenGod(chart.dayStem, JIJANGAN[d.branch][0]);
     var rel = [];
