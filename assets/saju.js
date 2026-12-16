@@ -1,0 +1,599 @@
+/* 팔자나침반 · 사주 엔진
+ * 입력 → 만세력 4주(년·월·일·시), 십신, 오행, 신살, 12운성, 대운, 세운, 궁합
+ * 모든 판단에는 근거(글자·오행·신살)를 함께 돌려준다.
+ */
+(function (root) {
+  'use strict';
+  var A = root.PC.astro, TX = root.PC_TEXT;
+
+  var STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+  var STEM_KO = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
+  var BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+  var BRANCH_KO = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
+  var ANIMAL = ['쥐', '소', '호랑이', '토끼', '용', '뱀', '말', '양', '원숭이', '닭', '개', '돼지'];
+  var EL = ['목', '화', '토', '금', '수'];
+  var STEM_EL = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+  var BRANCH_EL = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];
+  var JIJANGAN = [[9], [5, 9, 7], [0, 2, 4], [1], [4, 1, 9], [2, 4, 6], [3, 5], [5, 3, 1], [6, 8, 4], [7], [4, 7, 3], [8, 0]];
+  var SIP = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
+  var UNSEONG = ['장생', '목욕', '관대', '임관', '제왕', '쇠', '병', '사', '묘', '절', '태', '양'];
+  var UNSEONG_START = [11, 6, 2, 9, 2, 9, 5, 0, 8, 3]; // 일간별 장생 지지 index
+
+  var HYEONG = { '0,3': 1, '3,0': 1, '2,5': 1, '5,2': 1, '2,8': 1, '8,2': 1, '5,8': 1, '8,5': 1, '1,10': 1, '10,1': 1, '1,7': 1, '7,1': 1, '10,7': 1, '7,10': 1 };
+  var PA = { '0,9': 1, '9,0': 1, '3,6': 1, '6,3': 1, '1,4': 1, '4,1': 1, '7,10': 1, '10,7': 1, '2,11': 1, '11,2': 1, '5,8': 1, '8,5': 1 };
+  var HAE = { '0,7': 1, '7,0': 1, '1,6': 1, '6,1': 1, '2,5': 1, '5,2': 1, '3,4': 1, '4,3': 1, '8,11': 1, '11,8': 1, '9,10': 1, '10,9': 1 };
+  var YUKHAP = { '0,1': 1, '1,0': 1, '2,11': 1, '11,2': 1, '3,10': 1, '10,3': 1, '4,9': 1, '9,4': 1, '5,8': 1, '8,5': 1, '6,7': 1, '7,6': 1 };
+  var CHUNG = { '0,6': 1, '6,0': 1, '1,7': 1, '7,1': 1, '2,8': 1, '8,2': 1, '3,9': 1, '9,3': 1, '4,10': 1, '10,4': 1, '5,11': 1, '11,5': 1 };
+  var WONJIN = { '0,7': 1, '7,0': 1, '1,6': 1, '6,1': 1, '2,5': 1, '5,2': 1, '3,4': 1, '4,3': 1, '8,11': 1, '11,8': 1, '9,10': 1, '10,9': 1 };
+
+  var JIE = [['입춘', 0], ['경칩', 1], ['청명', 2], ['입하', 3], ['망종', 4], ['소서', 5],
+             ['입추', 6], ['백로', 7], ['한로', 8], ['입동', 9], ['대설', 10], ['소한', 11]];
+
+  /* 한국 서머타임(1948~1960, 1987~1988) — 시계가 1시간 앞당겨져 있었다 */
+  var DST = [
+    ['1948-06-01', '1948-09-12'], ['1949-04-03', '1949-09-10'], ['1950-04-02', '1950-09-10'],
+    ['1951-05-06', '1951-09-09'], ['1955-05-05', '1955-09-11'], ['1956-05-20', '1956-09-30'],
+    ['1957-05-05', '1957-09-22'], ['1958-05-04', '1958-09-21'], ['1959-05-03', '1959-09-20'],
+    ['1960-05-01', '1960-09-13'], ['1987-05-10', '1987-10-11'], ['1988-05-08', '1988-10-09']
+  ];
+  function inDST(y, m, d) {
+    var key = y * 10000 + m * 100 + d;
+    for (var i = 0; i < DST.length; i++) {
+      var s = DST[i][0].split('-'), e = DST[i][1].split('-');
+      var sk = (+s[0]) * 10000 + (+s[1]) * 100 + (+s[2]);
+      var ek = (+e[0]) * 10000 + (+e[1]) * 100 + (+e[2]);
+      if (key >= sk && key <= ek) return DST[i];
+    }
+    return null;
+  }
+
+  function elOfStem(s) { return STEM_EL[s]; }
+  function elOfBranch(b) { return BRANCH_EL[b]; }
+  function isYangStem(s) { return s % 2 === 0; }
+  function ganji(stem, branch) { return STEMS[stem] + BRANCHES[branch]; }
+  function ganjiKo(stem, branch) { return null; }
+
+  /* 십신: 일간(dayStem) 기준 다른 천간(other) */
+  function tenGod(dayStem, other) {
+    var de = STEM_EL[dayStem], oe = STEM_EL[other];
+    var same = (dayStem % 2) === (other % 2);
+    if (de === oe) return same ? '비견' : '겁재';
+    if ((de + 1) % 5 === oe) return same ? '식신' : '상관';   // 내가 생
+    if ((de + 2) % 5 === oe) return same ? '편재' : '정재';   // 내가 극
+    if ((oe + 1) % 5 === de) return same ? '편인' : '정인';   // 나를 생
+    return same ? '편관' : '정관';                             // 나를 극
+  }
+  function elemRelation(me, other) {
+    if (me === other) return '비화';
+    if ((me + 1) % 5 === other) return '상생';  // 내가 생
+    if ((other + 1) % 5 === me) return '생조';  // 나를 생
+    if ((me + 2) % 5 === other) return '상극';  // 내가 극
+    return '극제';                              // 나를 극
+  }
+
+  function jdn(y, m, d) {
+    var a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+    return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  }
+  function dayGanjiFromJdn(n) { var idx = ((n + 49) % 60 + 60) % 60; return { index: idx, stem: idx % 10, branch: idx % 12 }; }
+
+  function partsKST(ms) {
+    var d = new Date(ms + 9 * 3600000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtDateTime(p) { return p.y + '.' + pad(p.m) + '.' + pad(p.d) + ' ' + pad(p.h) + ':' + pad(p.mi); }
+  function fmtDate(p) { return p.y + '.' + pad(p.m) + '.' + pad(p.d); }
+
+  /* ───────────── 입력 해석 ───────────── */
+  function resolveInput(inp) {
+    var out = { warnings: [] };
+    var sy = inp.y, sm = inp.m, sd = inp.d, lunarInfo = null;
+    if (inp.calendar === 'lunar') {
+      var cal = new root.KoreanLunarCalendar();
+      var ok = cal.setLunarDate(inp.y, inp.m, inp.d, !!inp.leap);
+      if (!ok) throw new Error('음력 날짜를 확인해 주세요. (1900~2050년 지원)');
+      var s = cal.getSolarCalendar();
+      sy = s.year; sm = s.month; sd = s.day;
+      lunarInfo = { y: inp.y, m: inp.m, d: inp.d, leap: !!inp.leap };
+    }
+    var cal2 = new root.KoreanLunarCalendar();
+    if (cal2.setSolarDate(sy, sm, sd)) {
+      var l = cal2.getLunarCalendar();
+      out.lunar = { y: l.year, m: l.month, d: l.day, leap: !!l.intercalation };
+    }
+    out.solar = { y: sy, m: sm, d: sd };
+    out.lunarInput = lunarInfo;
+
+    var hh = inp.hourKnown ? inp.hour : 12, mm = inp.hourKnown ? inp.minute : 0;
+    var wallKst = Date.UTC(sy, sm - 1, sd, hh, mm);              // 입력값을 KST 벽시계로 해석
+    var dst = inDST(sy, sm, sd);
+    var instant = wallKst - 9 * 3600000;                           // UTC epoch
+    if (dst) { instant -= 3600000; out.warnings.push('서머타임(' + dst[0] + '~' + dst[1] + ') 적용 기간이라 기록 시각에서 1시간을 뺐습니다.'); }
+    out.dst = dst;
+    var lon = typeof inp.longitude === 'number' ? inp.longitude : 126.978;
+    var offsetMin = A.trueSolarOffsetMinutes(instant, lon);
+    out.trueSolarOffsetMin = offsetMin;
+    out.instant = instant;
+    out.wall = partsKST(instant);                                  // KST 벽시계(서머타임 보정 후)
+    out.trueSolar = partsKST(instant + offsetMin * 60000);          // 진태양시 벽시계
+    out.longitude = lon;
+    out.hourKnown = !!inp.hourKnown;
+    return out;
+  }
+
+  /* ───────────── 사주 계산 ───────────── */
+  function compute(inp) {
+    var r = resolveInput(inp);
+    var inst = r.instant;
+    var gender = inp.gender === 'f' ? 'f' : 'm';
+    var trueSolar = inp.trueSolar !== false;
+    var jasi = inp.jasi || 'tong';
+
+    // 판정용 벽시계: 진태양시 옵션
+    var judge = trueSolar ? r.trueSolar : r.wall;
+    var judgeMs = inst + (trueSolar ? r.trueSolarOffsetMin * 60000 : 0);
+
+    // 년주: 입춘 기준
+    var kstYear = r.wall.y;
+    var terms = A.termsAround(inst);
+    var ipchun = null, juls = [];
+    for (var i = 0; i < terms.length; i++) {
+      if (terms[i].name === '입춘' && terms[i].kst.y === kstYear) ipchun = terms[i];
+      for (var j = 0; j < JIE.length; j++) if (JIE[j][0] === terms[i].name) {
+        juls.push({ name: terms[i].name, monthIdx: JIE[j][1], ms: terms[i].ms, kst: terms[i].kst });
+      }
+    }
+    var sajuYear = ipchun && inst >= ipchun.ms ? kstYear : kstYear - 1;
+    var yearStem = ((sajuYear - 4) % 10 + 10) % 10;
+    var yearBranch = ((sajuYear - 4) % 12 + 12) % 12;
+
+    // 월주: 마지막 절(節)
+    var lastJul = null;
+    for (var q = 0; q < juls.length; q++) if (juls[q].ms <= inst) lastJul = juls[q];
+    if (!lastJul) throw new Error('절기 계산 범위를 벗어났습니다.');
+    var monthIdx = lastJul.monthIdx;
+    var monthStem = (yearStem * 2 + 2 + monthIdx) % 10;
+    var monthBranch = (2 + monthIdx) % 12;
+
+    // 일주
+    var dayDate = { y: judge.y, m: judge.m, d: judge.d };
+    var dayShift = 0;
+    if (jasi === 'tong' && r.hourKnown && judge.h >= 23) dayShift = 1;
+    var dJdn = jdn(dayDate.y, dayDate.m, dayDate.d) + dayShift;
+    var day = dayGanjiFromJdn(dJdn);
+
+    // 시주
+    var hour = null;
+    if (r.hourKnown) {
+      var hb = Math.floor((judge.h + 1) / 2) % 12;
+      var baseStem = day.stem;
+      if (jasi === 'ya' && judge.h >= 23) baseStem = dayGanjiFromJdn(dJdn + 1).stem;
+      var hs = (baseStem * 2 + hb) % 10;
+      hour = { stem: hs, branch: hb };
+    }
+
+    var pillars = {
+      year: { stem: yearStem, branch: yearBranch },
+      month: { stem: monthStem, branch: monthBranch },
+      day: { stem: day.stem, branch: day.branch },
+      hour: hour
+    };
+    var dayStem = day.stem;
+
+    // 십신
+    var stems = [pillars.year, pillars.month, pillars.day, pillars.hour];
+    var labels = ['년', '월', '일', '시'];
+    var stemGods = [], branchGods = [], unseong = [];
+    for (var k = 0; k < 4; k++) {
+      var p = stems[k];
+      if (!p) { stemGods.push(null); branchGods.push(null); unseong.push(null); continue; }
+      stemGods.push(k === 2 ? '일간' : tenGod(dayStem, p.stem));
+      branchGods.push(tenGod(dayStem, JIJANGAN[p.branch][0]));
+      var st = UNSEONG_START[dayStem];
+      var step = isYangStem(dayStem) ? ((p.branch - st + 12) % 12) : ((st - p.branch + 12) % 12);
+      unseong.push(UNSEONG[step]);
+    }
+
+    // 오행 세기
+    var counts = [0, 0, 0, 0, 0], weighted = [0, 0, 0, 0, 0];
+    for (var k2 = 0; k2 < 4; k2++) {
+      var pp = stems[k2]; if (!pp) continue;
+      counts[elOfStem(pp.stem)] += 1; weighted[elOfStem(pp.stem)] += 1.2;
+      counts[elOfBranch(pp.branch)] += 1; weighted[elOfBranch(pp.branch)] += 1.0;
+      var jj = JIJANGAN[pp.branch];
+      if (jj.length > 1) weighted[elOfStem(jj[1])] += 0.3;
+      if (jj.length > 2) weighted[elOfStem(jj[2])] += 0.15;
+      if (jj.length > 1 && jj.length === 2) weighted[elOfStem(jj[1])] += 0.1;
+    }
+    var totalW = weighted.reduce(function (a, b) { return a + b; }, 0);
+
+    // 강약 (간이 억부)
+    var myEl = elOfStem(dayStem);
+    var inEl = [0, 1, 2, 3, 4].filter(function (e) { return (e + 1) % 5 === myEl; })[0];
+    var supportW = weighted[myEl] + weighted[inEl];
+    var monthEl = elOfBranch(monthBranch);
+    var monthBonus = 0, monthNote = '';
+    if (monthEl === myEl) { monthBonus = 10; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 같은 ' + EL[myEl] + ' 기운(득령)'; }
+    else if ((monthEl + 1) % 5 === myEl) { monthBonus = 7; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 생하는 ' + EL[monthEl] + ' 기운'; }
+    else if ((myEl + 1) % 5 === monthEl) { monthBonus = -5; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간의 힘을 빼는 ' + EL[monthEl] + ' 기운(설기)'; }
+    else if ((myEl + 2) % 5 === monthEl) { monthBonus = -7; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 누르는 ' + EL[monthEl] + ' 기운'; }
+    else { monthBonus = -5; monthNote = '월지 ' + BRANCHES[monthBranch] + '가 일간을 극하는 ' + EL[monthEl] + ' 기운'; }
+    var strengthScore = Math.round(100 * supportW / totalW) + monthBonus;
+    strengthScore = Math.max(5, Math.min(95, strengthScore));
+    var level = strengthScore >= 62 ? '신강' : (strengthScore <= 42 ? '신약' : '중화');
+
+    var yongsin = pickYongsin(myEl, weighted, level, strengthScore, monthNote);
+
+    // 신살
+    var sinsal = findSinsal(pillars, dayStem, day.index);
+
+    // 대운
+    var daewun = buildDaewun({
+      inst: inst, yearStem: yearStem, monthStem: monthStem, monthBranch: monthBranch,
+      gender: gender, birthYear: r.wall.y, dayStem: dayStem
+    });
+
+    // 세운
+    var sewoon = [2026, 2027, 2028].map(function (y) {
+      var ys = ((y - 4) % 10 + 10) % 10, yb = ((y - 4) % 12 + 12) % 12;
+      var g = tenGod(dayStem, ys);
+      var gb = tenGod(dayStem, JIJANGAN[yb][0]);
+      var rel = [];
+      if (CHUNG[day.branch + ',' + yb]) rel.push('일지 ' + BRANCHES[day.branch] + '·' + BRANCHES[yb] + ' 충');
+      if (YUKHAP[day.branch + ',' + yb]) rel.push('일지 ' + BRANCHES[day.branch] + '·' + BRANCHES[yb] + ' 육합');
+      if (CHUNG[monthBranch + ',' + yb]) rel.push('월지 ' + BRANCHES[monthBranch] + '·' + BRANCHES[yb] + ' 충');
+      return { year: y, stem: ys, branch: yb, god: g, godBranch: gb, relations: rel, flow: TX.FLOW[g] };
+    });
+
+    var chart = {
+      input: inp, resolved: r, gender: gender, trueSolar: trueSolar, jasi: jasi,
+      sajuYear: sajuYear, solar: r.solar, lunar: r.lunar,
+      pillars: pillars, labels: labels, stemGods: stemGods, branchGods: branchGods,
+      unseong: unseong, dayStem: dayStem, dayBranch: day.branch, dayIndex: day.index,
+      counts: counts, weighted: weighted, totalW: totalW,
+      strength: { score: strengthScore, level: level, supportW: supportW, monthNote: monthNote, monthBonus: monthBonus },
+      yongsin: yongsin, sinsal: sinsal, daewun: daewun, sewoon: sewoon,
+      monthTerm: lastJul, ipchun: ipchun,
+      meta: {
+        solarText: fmtDate(r.solar), lunarText: r.lunar ? (r.lunar.y + '년 ' + (r.lunar.leap ? '윤' : '') + r.lunar.m + '월 ' + r.lunar.d + '일') : '',
+        clockText: fmtDateTime(r.wall), trueSolarText: fmtDateTime(r.trueSolar),
+        offsetMin: r.trueSolarOffsetMin, dst: r.dst, hourKnown: r.hourKnown,
+        monthTermName: lastJul.name, monthTermText: fmtDateTime(lastJul.kst),
+        jasiText: jasi === 'tong' ? '통자시(23시에 일진 변경)' : jasi === 'ya' ? '야자시 구분(자정 기준, 시주는 다음날 간)' : '자정 기준'
+      }
+    };
+    chart.pillarText = [ganji(pillars.year.stem, pillars.year.branch), ganji(pillars.month.stem, pillars.month.branch),
+                        ganji(pillars.day.stem, pillars.day.branch), hour ? ganji(hour.stem, hour.branch) : '—'];
+    chart.cards = buildCards(chart);
+    return chart;
+  }
+
+  function pickYongsin(myEl, weighted, level, score, monthNote) {
+    var jaeEl = (myEl + 2) % 5;    // 내가 극 — 재성
+    var gwanEl = (myEl + 3) % 5;   // 나를 극 — 관성
+    var sikEl = (myEl + 1) % 5;    // 내가 생 — 식상
+    var inEl = (myEl + 4) % 5;     // 나를 생 — 인성
+    var best = 0, worst = 0;
+    for (var i = 1; i < 5; i++) { if (weighted[i] > weighted[best]) best = i; if (weighted[i] < weighted[worst]) worst = i; }
+    var primary, secondary, reason, method = '간이 억부법';
+    if (level === '신강') {
+      primary = jaeEl; secondary = weighted[gwanEl] >= weighted[sikEl] ? gwanEl : sikEl;
+      reason = '일간 ' + EL[myEl] + ' 기운이 강한 편(' + score + '점, ' + monthNote + ')이라 기운을 빼거나 눌러 주는 쪽이 균형에 가깝습니다. 재성 ' + EL[primary] + '을 먼저 보고, 다음으로 ' + EL[secondary] + '을 봅니다.';
+    } else if (level === '신약') {
+      primary = inEl; secondary = myEl;
+      reason = '일간 ' + EL[myEl] + ' 기운이 약한 편(' + score + '점, ' + monthNote + ')이라 생해 주고 함께 서 주는 쪽이 균형에 가깝습니다. 인성 ' + EL[primary] + '을 먼저 보고, 다음으로 비겁 ' + EL[secondary] + '을 봅니다.';
+    } else {
+      primary = worst; secondary = weighted[jaeEl] > weighted[gwanEl] ? gwanEl : jaeEl;
+      reason = '일간 세력이 중화에 가깝습니다(' + score + '점). 대신 ' + EL[worst] + ' 기운이 가장 적어(가중 ' + weighted[worst].toFixed(1) + ') 그 자리를 채우는 쪽이 자연스럽습니다.';
+    }
+    return {
+      primary: primary, secondary: secondary, primaryName: EL[primary], secondaryName: EL[secondary],
+      reason: reason, method: method,
+      note: '용신은 학파·해석에 따라 달라질 수 있습니다. 이 앱은 월령·통근·세력만 보는 간이 억부법으로 판정하며, 조후(한난조습)는 반영하지 않습니다.'
+    };
+  }
+
+  function findSinsal(pillars, dayStem, dayIndex) {
+    var out = [];
+    var branches = [pillars.year.branch, pillars.month.branch, pillars.day.branch, pillars.hour ? pillars.hour.branch : null];
+    var names = ['년지', '월지', '일지', '시지'];
+    var TRIAD = { 2: [2, 6, 10], 6: [2, 6, 10], 10: [2, 6, 10], 8: [8, 0, 4], 0: [8, 0, 4], 4: [8, 0, 4], 5: [5, 9, 1], 9: [5, 9, 1], 1: [5, 9, 1], 11: [11, 3, 7], 3: [11, 3, 7], 7: [11, 3, 7] };
+    var DOHWA = { 2: 3, 6: 3, 10: 3, 8: 9, 0: 9, 4: 9, 5: 6, 9: 6, 1: 6, 11: 0, 3: 0, 7: 0 };
+    var YEOKMA = { 2: 8, 6: 8, 10: 8, 8: 2, 0: 2, 4: 2, 5: 11, 9: 11, 1: 11, 11: 5, 3: 5, 7: 5 };
+    var HWAGAE = { 2: 10, 6: 10, 10: 10, 8: 4, 0: 4, 4: 4, 5: 1, 9: 1, 1: 1, 11: 7, 3: 7, 7: 7 };
+    var bases = [{ idx: pillars.year.branch, name: '년지' }, { idx: pillars.day.branch, name: '일지' }];
+    [['도화', DOHWA], ['역마', YEOKMA], ['화개', HWAGAE]].forEach(function (pair) {
+      bases.forEach(function (b) {
+        var target = pair[1][b.idx];
+        branches.forEach(function (br, i) {
+          if (br === null || i === (b.name === '년지' ? 0 : 2)) return;
+          if (br === target) {
+            var key = pair[0], exists = out.filter(function (s) { return s.key === key; })[0];
+            var ev = names[i] + ' ' + BRANCHES[br] + ' (기준 ' + b.name + ' ' + BRANCHES[b.idx] + ')';
+            if (exists) { if (exists.evidence.indexOf(ev) < 0) exists.evidence.push(ev); }
+            else out.push({ key: key, evidence: [ev] });
+          }
+        });
+      });
+    });
+    var CHEONEUL = { 0: [1, 7], 4: [1, 7], 6: [1, 7], 1: [0, 8], 5: [0, 8], 2: [11, 9], 3: [11, 9], 8: [3, 5], 9: [3, 5], 7: [6, 2] };
+    var MUNCHANG = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
+    var YANGIN = { 0: 3, 2: 6, 4: 6, 6: 9, 8: 0 };
+    (CHEONEUL[dayStem] || []).forEach(function (t) {
+      branches.forEach(function (br, i) { if (br === t) out.push({ key: '천을귀인', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일간 ' + STEMS[dayStem] + ')'] }); });
+    });
+    if (branches.indexOf(MUNCHANG[dayStem]) >= 0) {
+      var mi = branches.indexOf(MUNCHANG[dayStem]);
+      out.push({ key: '문창귀인', evidence: [names[mi] + ' ' + BRANCHES[MUNCHANG[dayStem]] + ' (일간 ' + STEMS[dayStem] + ')'] });
+    }
+    if (YANGIN[dayStem] !== undefined && branches.indexOf(YANGIN[dayStem]) >= 0) {
+      var yi = branches.indexOf(YANGIN[dayStem]);
+      out.push({ key: '양인', evidence: [names[yi] + ' ' + BRANCHES[YANGIN[dayStem]] + ' (일간 ' + STEMS[dayStem] + ')'] });
+    }
+    var gong1 = (dayIndex + 10) % 12, gong2 = (dayIndex + 11) % 12;
+    [gong1, gong2].forEach(function (g) {
+      branches.forEach(function (br, i) { if (br === g) out.push({ key: '공망', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일주 ' + dayIndex + '번째 순중공망)'] }); });
+    });
+    for (var a = 0; a < 4; a++) for (var b = a + 1; b < 4; b++) {
+      if (branches[a] === null || branches[b] === null) continue;
+      if (WONJIN[branches[a] + ',' + branches[b]] || WONJIN[branches[b] + ',' + branches[a]]) {
+        out.push({ key: '원진', evidence: [names[a] + ' ' + BRANCHES[branches[a]] + ' · ' + names[b] + ' ' + BRANCHES[branches[b]]] });
+      }
+    }
+    // 중복 정리
+    var seen = {}, res = [];
+    out.forEach(function (s) { if (!seen[s.key]) { seen[s.key] = 1; res.push(s); } });
+    res.forEach(function (s) { var t = TX.SINSAL[s.key]; s.name = s.key; s.hanja = t.hanja; s.tag = t.tag; s.desc = t.desc; });
+    return res;
+  }
+
+  /* 대운은 중기가 아닌 '절(節)'만 기준으로 삼는다 */
+  function jieList(ms) {
+    var names = JIE.map(function (x) { return x[0]; });
+    return A.termsAround(ms).filter(function (t) { return names.indexOf(t.name) >= 0; });
+  }
+  function firstJieAfter(ms) {
+    var list = jieList(ms);
+    for (var i = 0; i < list.length; i++) if (list[i].ms > ms) return list[i];
+    return null;
+  }
+  function lastJieBefore(ms) {
+    var list = jieList(ms), best = null;
+    for (var i = 0; i < list.length; i++) { if (list[i].ms <= ms) best = list[i]; else break; }
+    return best;
+  }
+
+  function buildDaewun(o) {
+    var forward = (isYangStem(o.yearStem) && o.gender === 'm') || (!isYangStem(o.yearStem) && o.gender === 'f');
+    var nextTerm = firstJieAfter(o.inst), prevTerm = lastJieBefore(o.inst);
+    var days = forward ? (nextTerm.ms - o.inst) / 86400000 : (o.inst - prevTerm.ms) / 86400000;
+    var years = days / 3;
+    var startAge = Math.floor(years);
+    var startMonths = Math.round((years - startAge) * 12);
+    if (startMonths >= 12) { startAge += 1; startMonths -= 12; }
+    var list = [];
+    for (var n = 1; n <= 10; n++) {
+      var delta = forward ? n : -n;
+      var ms = (o.monthStem + delta % 10 + 10) % 10;
+      var mb = (o.monthBranch + delta % 12 + 12) % 12;
+      var fromAge = startAge + (n - 1) * 10;
+      list.push({
+        n: n, stem: ms, branch: mb, god: tenGod(o.dayStem, ms), godBranch: tenGod(o.dayStem, JIJANGAN[mb][0]),
+        fromAge: fromAge, toAge: fromAge + 9, fromYear: o.birthYear + fromAge, toYear: o.birthYear + fromAge + 9,
+        term: { name: forward ? nextTerm.name : prevTerm.name, text: fmtDateTime((forward ? nextTerm : prevTerm).kst) }
+      });
+    }
+    var ageNow = null;
+    var nowY = new Date(Date.now() + 9 * 3600000).getUTCFullYear();
+    for (var i = 0; i < list.length; i++) if (nowY >= list[i].fromYear && nowY <= list[i].toYear) { ageNow = list[i]; break; }
+    return {
+      forward: forward, startAge: startAge, startMonths: startMonths,
+      diffDays: Math.round(days * 100) / 100, term: forward ? nextTerm : prevTerm,
+      dirText: forward ? '순행' : '역행',
+      dirReason: (isYangStem(o.yearStem) ? '양' : '음') + '년 ' + (o.gender === 'm' ? '남' : '여') + ' → ' + (forward ? '순행' : '역행'),
+      list: list, current: ageNow
+    };
+  }
+
+  /* ───────────── 해석 카드 ───────────── */
+  function buildCards(c) {
+    var cards = [];
+    var ds = TX.DAY_STEM[STEMS[c.dayStem]];
+    var myEl = EL[c.counts.indexOf(Math.max.apply(null, c.counts))];
+    var strongGods = SIP.map(function (g, i) { return { g: g, n: 0 }; });
+    c.stemGods.concat(c.branchGods).forEach(function (g) {
+      if (!g || g === '일간') return;
+      var hit = strongGods.filter(function (s) { return s.g === g; })[0];
+      if (hit) hit.n += 1;
+    });
+    strongGods.sort(function (a, b) { return b.n - a.n; });
+    var top1 = strongGods[0], top2 = strongGods[1];
+
+    var ev = function (arr) { return arr.filter(Boolean); };
+
+    cards.push({
+      id: 'self', label: '기질', title: ds.title,
+      body: ds.line + ' ' + ds.strength + '이 강점으로 읽히고, ' + ds.shadow,
+      evidence: ev([
+        '일간 ' + STEMS[c.dayStem] + '(' + STEM_KO[c.dayStem] + EL[STEM_EL[c.dayStem]] + ') — ' + ds.title,
+        '월지 ' + BRANCHES[c.pillars.month.branch] + '(' + EL[BRANCH_EL[c.pillars.month.branch]] + ') · ' + c.strength.monthNote,
+        top1 && top1.n > 0 ? '가장 많은 십신 ' + top1.g + ' ' + top1.n + '개' : null
+      ])
+    });
+
+    var relGods = c.stemGods.concat(c.branchGods).filter(function (g) { return g === '정관' || g === '편관' || g === '정재' || g === '편재'; });
+    cards.push({
+      id: 'relation', label: '관계', title: relGods.length >= 3 ? '관계의 기준이 분명한 사람' : relGods.length === 0 ? '관계에서 자유로운 사람' : '관계의 거리를 재는 사람',
+      body: relGods.length >= 3
+        ? '관성·재성이 ' + relGods.length + '개로 많습니다. 사람을 볼 때 기준과 역할을 먼저 확인하고, 그 기준에 맞지 않으면 오래 두지 않습니다. ' + ds.love
+        : relGods.length === 0
+          ? '관성·재성이 원국에 드러나지 않습니다. 관계에서 규칙보다 감정이 먼저 움직이고, 남이 정한 틀에 맞추는 일이 답답하게 느껴집니다. ' + ds.love
+          : '관성·재성이 ' + relGods.length + '개로 과하지 않습니다. 가까워지는 속도는 느리지만 한번 정하면 오래 갑니다. ' + ds.love,
+      evidence: ev([
+        relGods.length ? '관성·재성 ' + relGods.join('·') : '관성·재성 없음(무관·무재)',
+        '일지 ' + BRANCHES[c.dayBranch] + '(' + (c.branchGods[2] || '') + ') — 배우자 자리',
+        c.counts[2] >= 3 ? '토 기운 ' + c.counts[2] + '개 — 안정 지향' : null
+      ])
+    });
+
+    var workGods = c.stemGods.concat(c.branchGods).filter(function (g) { return g === '식신' || g === '상관'; });
+    cards.push({
+      id: 'work', label: '일', title: workGods.length >= 2 ? '만들어서 먹고사는 구조' : '구조 안에서 인정받는 구조',
+      body: (workGods.length >= 2
+        ? '식상이 ' + workGods.length + '개로, 직접 만들고 내놓는 일에서 성과가 납니다. ' + ds.work
+        : '식상이 적어 직접 만들어 파는 일보다 조직·자격·절차 안에서 힘을 냅니다. ' + ds.work)
+        + ' 월주 ' + STEMS[c.pillars.month.stem] + BRANCHES[c.pillars.month.branch] + '가 직장·사회에서의 출발점입니다.',
+      evidence: ev([
+        '식상 ' + (workGods.length || '없음') + ' · 월주 ' + ganji(c.pillars.month.stem, c.pillars.month.branch),
+        '월령 ' + c.monthTerm.name + '(' + fmtDateTime(c.monthTerm.kst) + ' 이후 출생)',
+        c.yongsin.primaryName ? '용신 후보 ' + c.yongsin.primaryName + ' — 이 기운이 쓰이는 분야가 편합니다' : null
+      ])
+    });
+
+    var jaeGods = c.stemGods.concat(c.branchGods).filter(function (g) { return g === '정재' || g === '편재'; });
+    cards.push({
+      id: 'money', label: '재물', title: jaeGods.length >= 2 ? '돈이 여러 곳에서 들어오는 구조' : jaeGods.length === 1 ? '한 곳에서 차곡차곡 쌓는 구조' : '돈이 실력에서 나오는 구조',
+      body: (jaeGods.length >= 2
+        ? '재성이 ' + jaeGods.length + '개로 통로가 여럿입니다. 다만 관리 없이 흐르면 들어온 만큼 새기 쉬워, 목적을 정한 통장 분리가 효과적입니다.'
+        : jaeGods.length === 1
+          ? '재성이 하나로 집중되어 있습니다. 한 우물에서 쌓는 방식이 맞고, 급하게 늘리려는 시도는 손실로 돌아오기 쉽습니다.'
+          : '재성이 드러나지 않아, 돈은 실력과 평판을 따라옵니다. 단기 수익보다 대체 불가능한 기술을 쌓는 쪽이 남습니다.') + ' ' + TX.SIP_SIN[jaeGods[0] || '식신'].money,
+      evidence: ev([
+        '재성 ' + (jaeGods.length || '없음') + (jaeGods.length ? ' (' + jaeGods.join('·') + ')' : ''),
+        '식상 ' + (workGods.length || 0) + '개 — 재성을 생하는 통로',
+        c.counts[3] >= 3 ? '금 기운 ' + c.counts[3] + '개 — 결단·정리' : null
+      ])
+    });
+
+    var maxEl = 0, minEl = 0;
+    for (var e = 1; e < 5; e++) { if (c.counts[e] > c.counts[maxEl]) maxEl = e; if (c.counts[e] < c.counts[minEl]) minEl = e; }
+    cards.push({
+      id: 'health', label: '건강', title: EL[maxEl] + '이 많은 몸, ' + EL[minEl] + '이 적은 몸',
+      body: TX.ELEMENT[EL[maxEl]].over + ' ' + TX.ELEMENT[EL[minEl]].under + ' 생활에서는 ' + TX.ELEMENT[EL[minEl]].act + '을 먼저 챙기는 편이 좋습니다.',
+      evidence: [
+        EL[maxEl] + ' ' + c.counts[maxEl] + '개 · ' + EL[minEl] + ' ' + c.counts[minEl] + '개 (여덟 글자 기준)',
+        '관련 부위: ' + TX.ELEMENT[EL[maxEl]].organ + ' / ' + TX.ELEMENT[EL[minEl]].organ,
+        '의학적 진단이 아닙니다 — 몸의 경향을 참고하는 용도입니다'
+      ]
+    });
+
+    var sw = c.sewoon[0], sw2 = c.sewoon[1];
+    cards.push({
+      id: 'y2026', label: '2026', title: '병오년 — ' + sw.god + '의 해',
+      body: sw.flow + (sw.relations.length ? ' ' + sw.relations.join(', ') + ' — 이 해에 움직임이 생기기 쉬운 지점입니다.' : ''),
+      evidence: ev([
+        '2026 세운 ' + ganji(sw.stem, sw.branch) + ' (천간 ' + sw.god + ' · 지지 ' + sw.godBranch + ')',
+        sw.relations.join(' · ') || '일지·월지와 직접 충·합 없음',
+        '일간 ' + STEMS[c.dayStem] + ' 기준 십신 판정'
+      ])
+    });
+    cards.push({
+      id: 'y2027', label: '2027', title: '정미년 — ' + sw2.god + '의 해',
+      body: sw2.flow + (sw2.relations.length ? ' ' + sw2.relations.join(', ') + '.' : ''),
+      evidence: ev([
+        '2027 세운 ' + ganji(sw2.stem, sw2.branch) + ' (천간 ' + sw2.god + ' · 지지 ' + sw2.godBranch + ')',
+        sw2.relations.join(' · ') || '일지·월지와 직접 충·합 없음'
+      ])
+    });
+
+    var cur = c.daewun.current;
+    cards.push({
+      id: 'daewun', label: '대운', title: cur ? cur.fromAge + '~' + cur.toAge + '세 — ' + cur.god + '의 10년' : '대운 흐름',
+      body: cur
+        ? ganji(cur.stem, cur.branch) + ' 대운입니다. ' + TX.FLOW[cur.god] + ' 이 대운은 ' + cur.fromYear + '년부터 ' + (cur.toYear + 1) + '년까지 이어집니다.'
+        : '대운 표에서 지금 나이에 해당하는 구간을 확인하세요.',
+      evidence: ev([
+        c.daewun.dirReason + ' · 대운수 ' + c.daewun.startAge + (c.daewun.startMonths ? '년 ' + c.daewun.startMonths + '개월' : '년'),
+        '기준 절기 ' + c.daewun.term.name + ' ' + fmtDateTime(c.daewun.term.kst) + ' (출생과 ' + c.daewun.diffDays + '일 차)',
+        cur ? '대운 간지 ' + ganji(cur.stem, cur.branch) : null
+      ])
+    });
+    return cards;
+  }
+
+  /* ───────────── 궁합 ───────────── */
+  function compat(a, b) {
+    var aEl = elOfStem(a.dayStem), bEl = elOfStem(b.dayStem);
+    var rel = elemRelation(aEl, bEl);
+    if (rel === '생조') rel = '상생';
+    if (rel === '극제') rel = '상극';
+    var score = 50, notes = [];
+
+    if (rel === '상생') { score += 18; notes.push('일간 ' + STEMS[a.dayStem] + '(' + EL[aEl] + ') → ' + STEMS[b.dayStem] + '(' + EL[bEl] + ') 상생 관계'); }
+    else if (rel === '비화') { score += 10; notes.push('일간이 같은 ' + EL[aEl] + ' 기운 — 결이 비슷'); }
+    else { score -= 6; notes.push('일간 ' + EL[aEl] + ' ↔ ' + EL[bEl] + ' 상극 — 부딪히는 지점'); }
+
+    var key = a.dayBranch + ',' + b.dayBranch;
+    var ilji = '무관', iljiNote = null;
+    if (YUKHAP[key]) { score += 15; ilji = '육합'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 육합 — 생활 리듬이 맞물립니다'; }
+    else if (CHUNG[key]) { score -= 12; ilji = '충'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 충 — 부딪히면 크게 흔들립니다'; }
+    else if (HYEONG[key]) { score -= 6; ilji = '형'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 형 — 서운함이 쌓이기 쉽습니다'; }
+    else if (PA[key]) { score -= 4; ilji = '파'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 파 — 중간에 끊기는 지점'; }
+    else if (HAE[key]) { score -= 3; ilji = '해'; iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' 해 — 오해가 생기기 쉽습니다'; }
+    else { iljiNote = '일지 ' + BRANCHES[a.dayBranch] + '·' + BRANCHES[b.dayBranch] + ' — 직접 관계 없음'; }
+    if (iljiNote) notes.push(iljiNote);
+
+    // 오행 보완
+    var fills = [];
+    var minA = 0, minB = 0;
+    for (var i = 1; i < 5; i++) { if (a.weighted[i] < a.weighted[minA]) minA = i; if (b.weighted[i] < b.weighted[minB]) minB = i; }
+    if (b.weighted[minA] >= 1.2) { score += 6; fills.push('상대가 내 부족한 ' + EL[minA] + '을 채워 줍니다(b ' + EL[minA] + ' ' + b.weighted[minA].toFixed(1) + ')'); }
+    if (a.weighted[minB] >= 1.2) { score += 6; fills.push('내가 상대의 부족한 ' + EL[minB] + '을 채워 줍니다(a ' + EL[minB] + ' ' + a.weighted[minB].toFixed(1) + ')'); }
+    if (a.counts[0] + b.counts[0] >= 3) { score += 3; fills.push('두 사람 모두 목 기운이 있어 시작하는 힘이 겹칩니다'); }
+
+    // 같은 오행 과다
+    var over = [];
+    for (var e = 0; e < 5; e++) if (a.counts[e] + b.counts[e] >= 6) { over.push(EL[e]); score -= 5; }
+
+    score = Math.max(20, Math.min(96, score));
+    var text = TX.COMPAT[rel] || '';
+    if (ilji === '육합') text += ' 일지가 육합이라 생활 습관이 자연스럽게 맞습니다.';
+    else if (ilji === '충') text += ' 일지가 충이라 같은 문제로 크게 부딪히는 지점이 있습니다. 규칙을 미리 정해 두면 훨씬 안정됩니다.';
+    else if (ilji === '형') text += ' 일지가 형이라 서운함이 쌓이기 쉽습니다. 짧게라도 자주 확인하는 대화가 필요합니다.';
+    if (over.length) text += ' ' + over.join('·') + ' 기운이 두 사람 모두에게 과해, 같은 약점에서 같이 흔들릴 수 있습니다.';
+
+    return {
+      score: score, relation: rel, ilji: ilji, notes: notes, fills: fills,
+      text: text,
+      evidence: [
+        'A 일간 ' + STEMS[a.dayStem] + '(' + EL[aEl] + ') · B 일간 ' + STEMS[b.dayStem] + '(' + EL[bEl] + ') — ' + rel,
+        iljiNote,
+        fills.length ? fills.join(' / ') : '오행 보완 없음',
+        over.length ? '과다 오행: ' + over.join('·') : null
+      ].filter(Boolean),
+      note: '재미·참고용 지표입니다. 점수는 규칙(일간 상생 +18, 일지 육합 +15, 충 −12, 형 −6, 보완 +6 등)으로 계산한 값이며 관계를 단정하지 않습니다.'
+    };
+  }
+
+  /* 오늘의 일진 — 내 원국과의 관계 */
+  function today(chart, nowMs) {
+    var now = nowMs || Date.now();
+    var p = partsKST(now);
+    var d = dayGanjiFromJdn(jdn(p.y, p.m, p.d));
+    var god = tenGod(chart.dayStem, d.stem);
+    var godB = tenGod(chart.dayStem, JIJANGAN[d.branch][0]);
+    var rel = [];
+    if (CHUNG[d.branch + ',' + chart.dayBranch] || CHUNG[chart.dayBranch + ',' + d.branch]) rel.push('일지와 충');
+    if (YUKHAP[d.branch + ',' + chart.dayBranch] || YUKHAP[chart.dayBranch + ',' + d.branch]) rel.push('일지와 육합');
+    if (HAP3(d.branch, chart.dayBranch)) rel.push('삼합의 한 축');
+    return {
+      date: p, stem: d.stem, branch: d.branch, text: ganji(d.stem, d.branch),
+      god: god, godBranch: godB, relations: rel,
+      flow: TX.FLOW[god] || ''
+    };
+  }
+  function HAP3(a, b) {
+    var groups = [[2, 6, 10], [8, 0, 4], [5, 9, 1], [11, 3, 7]];
+    for (var i = 0; i < groups.length; i++) if (groups[i].indexOf(a) >= 0 && groups[i].indexOf(b) >= 0 && a !== b) return true;
+    return false;
+  }
+
+  root.PC.saju = {
+    compute: compute, compat: compat, today: today,
+    STEMS: STEMS, STEM_KO: STEM_KO, BRANCHES: BRANCHES, BRANCH_KO: BRANCH_KO, ANIMAL: ANIMAL,
+    EL: EL, SIP: SIP, STEM_EL: STEM_EL, BRANCH_EL: BRANCH_EL, JIJANGAN: JIJANGAN,
+    tenGod: tenGod, jdn: jdn, dayGanjiFromJdn: dayGanjiFromJdn, ganji: ganji,
+    fmtDateTime: fmtDateTime, fmtDate: fmtDate, partsKST: partsKST, inDST: inDST
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

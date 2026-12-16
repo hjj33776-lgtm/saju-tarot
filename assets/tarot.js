@@ -1,0 +1,270 @@
+/* 팔자나침반 · 타로 진행 엔진
+ * 셔플(시드) → 팬에서 선택 → 뒤집기 → 해석. 같은 시드·선택이면 같은 결과(공유 링크 재현).
+ */
+(function (root) {
+  'use strict';
+  var T = root.PC_TAROT;
+
+  function buildDeck() {
+    var deck = [];
+    T.MAJORS.forEach(function (m) {
+      deck.push({
+        id: 'm' + m.n, type: 'major', n: m.n, ko: m.ko, en: m.en, glyph: m.glyph, el: m.el,
+        suit: null, up: m.up, rev: m.rev, upText: m.upText, revText: m.revText
+      });
+    });
+    T.SUITS.forEach(function (s) {
+      s.cards.forEach(function (row) {
+        deck.push({
+          id: s.key.charAt(0) + row[0], type: 'minor', suit: s.key, suitKo: s.ko, n: row[0],
+          ko: row[1], en: row[2], el: s.el, up: row[3], rev: row[4], upText: row[5], revText: row[6]
+        });
+      });
+    });
+    return deck;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffle(deck, seed) {
+    var rnd = mulberry32(seed >>> 0);
+    var arr = deck.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  var FAN_SIZE = 22;
+
+  function newSession(spreadId, seed) {
+    var spread = T.SPREADS.filter(function (s) { return s.id === spreadId; })[0] || T.SPREADS[0];
+    if (!seed) seed = (Math.floor(Math.random() * 0x7fffffff) ^ (Date.now() & 0xffff)) >>> 0;
+    var deck = buildDeck();
+    var order = shuffle(deck, seed);
+    var fan = order.slice(0, FAN_SIZE).map(function (card, i) {
+      var rnd = mulberry32((seed >>> 0) + 7919 * (i + 1));
+      return { card: card, reversed: rnd() < 0.42 };
+    });
+    return { spread: spread, seed: seed >>> 0, order: order, fan: fan, picks: [] };
+  }
+
+  function pick(session, fanIndex) {
+    if (session.picks.length >= session.spread.cards) return null;
+    if (session.picks.some(function (p) { return p.fanIndex === fanIndex; })) return null;
+    var item = session.fan[fanIndex];
+    if (!item) return null;
+    var rec = { fanIndex: fanIndex, card: item.card, reversed: item.reversed };
+    session.picks.push(rec);
+    return rec;
+  }
+
+  function dominant(list) {
+    var m = {};
+    list.forEach(function (x) { m[x] = (m[x] || 0) + 1; });
+    var best = null;
+    Object.keys(m).forEach(function (k) { if (!best || m[k] > m[best]) best = k; });
+    return { key: best, n: best ? m[best] : 0, all: m };
+  }
+
+  function reading(session) {
+    var picks = session.picks;
+    var majors = picks.filter(function (p) { return p.card.type === 'major'; }).length;
+    var revs = picks.filter(function (p) { return p.reversed; }).length;
+    var suits = picks.filter(function (p) { return p.card.suit; }).map(function (p) { return p.card.suit; });
+    var domSuit = suits.length ? dominant(suits) : null;
+    var elList = picks.map(function (p) { return p.card.el; });
+    var domEl = dominant(elList);
+
+    var SUIT_MEAN = {
+      wands: '완드(불) — 일·추진·열정의 축이 이번 질문의 중심입니다. 머리로 정한 것보다 몸이 먼저 움직이는 쪽이 답에 가깝습니다.',
+      cups: '컵(물) — 감정과 관계의 축이 중심입니다. 조건보다 마음의 온도가 결과를 가릅니다.',
+      swords: '소드(공기) — 생각과 말의 축이 중심입니다. 감정보다 사실 확인과 정리가 먼저 필요한 국면입니다.',
+      pentacles: '펜타클(흙) — 돈과 현실의 축이 중심입니다. 기대보다 실제 숫자와 시간이 답을 만듭니다.'
+    };
+    var EL_MEAN = {
+      '불': '불의 기운이 많아 결론을 빨리 내리고 싶은 상태입니다. 속도는 좋지만 확인을 건너뛰면 같은 자리를 다시 돕니다.',
+      '물': '물의 기운이 많아 감정의 파장이 큽니다. 지금의 판단은 컨디션에 따라 흔들릴 수 있습니다.',
+      '공기': '공기의 기운이 많아 생각이 많습니다. 결론을 내리기 전에 정보를 한 번 더 대조하세요.',
+      '흙': '흙의 기운이 많아 현실적인 문제로 좁혀집니다. 추상적인 기대보다 지금 손에 잡히는 것부터 정리하세요.',
+      '메이저': '큰 흐름(메이저)이 중심입니다. 내 의지보다 판 자체가 움직이는 국면이라, 저항보다 방향 파악이 이롭습니다.'
+    };
+
+    var items = picks.map(function (p, i) {
+      var c = p.card;
+      return {
+        index: i, position: session.spread.positions[i] || (i + 1) + '번째',
+        card: c, reversed: p.reversed,
+        keywords: p.reversed ? c.rev : c.up,
+        text: p.reversed ? c.revText : c.upText,
+        label: c.ko + (p.reversed ? ' (역방향)' : ' (정방향)')
+      };
+    });
+
+    // 종합
+    var lines = [];
+    if (majors >= Math.ceil(picks.length / 2)) {
+      lines.push('메이저 아르카나가 ' + majors + '장 — 이번 질문은 하루 이틀의 문제가 아니라 판이 바뀌는 국면입니다. 개별 선택보다 큰 방향을 먼저 확인하세요.');
+    } else if (majors === 0) {
+      lines.push('메이저 없이 마이너만 나왔습니다. 큰 운명보다 지금의 습관과 일상이 결과를 만드는 국면입니다. 작은 결정 하나가 답이 됩니다.');
+    }
+    if (domSuit) lines.push(SUIT_MEAN[domSuit.key]);
+    else lines.push(EL_MEAN[domEl.key] || '');
+    if (revs === picks.length) lines.push('전부 역방향입니다. 겉으로 나아가는 힘보다 안으로 정리하는 힘이 필요한 때입니다. 미뤄 둔 것을 먼저 정리하세요.');
+    else if (revs > 0) lines.push('역방향 ' + revs + '장이 섞였습니다. 지연·회피·내면의 문제가 결과를 늦추고 있다는 신호입니다.');
+
+    var verdict = null;
+    if (session.spread.id === 'yesno' && picks.length === 1) {
+      var p0 = picks[0], c0 = p0.card;
+      var strength = c0.type === 'major' ? 2 : (c0.n >= 11 ? 1 : 1);
+      if (!p0.reversed) {
+        verdict = strength === 2 ? { label: '예 — 힘이 실린 예', tone: 'yes',
+          text: '메이저 ' + c0.ko + '가 정방향입니다. 조건이 하나 붙습니다: ' + c0.up[0] + '을 실제 행동으로 옮길 때 답이 됩니다.' }
+          : { label: '예', tone: 'yes', text: c0.ko + ' 정방향 — 방향은 맞습니다. 다만 ' + c0.up[0] + '을 챙기지 않으면 결과가 흐려집니다.' };
+      } else {
+        verdict = { label: '아니오 — 지금은 아닙니다', tone: 'no',
+          text: c0.ko + ' 역방향 — 같은 질문을 뒤집어 볼 신호입니다. ' + c0.rev[0] + '이 원인이라면 조건을 바꾸지 않는 한 답은 같습니다.' };
+      }
+    }
+
+    var summary = lines.filter(Boolean).join(' ');
+    return {
+      session: session, spread: session.spread, items: items, majors: majors, reversals: revs,
+      domSuit: domSuit, domEl: domEl, verdict: verdict, summary: summary,
+      evidence: items.map(function (it) {
+        return it.position + ' · ' + it.label + ' · ' + it.keywords.join('·');
+      })
+    };
+  }
+
+  /* 공유 코드: v1.시드36.선택목록.스프레드 */
+  function shareCode(session) {
+    var picks = session.picks.map(function (p) { return p.fanIndex; }).join('-');
+    return ['v1', session.seed.toString(36), picks, session.spread.id].join('.');
+  }
+  function parseShare(code) {
+    if (!code) return null;
+    var parts = code.split('.');
+    if (parts.length !== 4 || parts[0] !== 'v1') return null;
+    var seed = parseInt(parts[1], 36);
+    if (!isFinite(seed)) return null;
+    var idxs = parts[2] ? parts[2].split('-').map(function (x) { return parseInt(x, 10); }) : [];
+    var s = newSession(parts[3], seed);
+    idxs.forEach(function (i) { pick(s, i); });
+    return s;
+  }
+
+  /* 오늘의 카드 — 날짜로 고정 */
+  function dailyCard(dateStr, theme) {
+    var seed = 0;
+    for (var i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
+    var s = newSession('today', seed);
+    return pick(s, 0);
+  }
+
+  /* 결과 이미지 저장 — 1080x1350 PNG */
+  function exportImage(rd, theme) {
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var P = root.PC_ART.PALETTE[theme || 'gold'];
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, P.bg1); g.addColorStop(1, P.bg2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 글로우
+    var rg = ctx.createRadialGradient(W * 0.5, H * 0.28, 0, W * 0.5, H * 0.28, W * 0.7);
+    rg.addColorStop(0, P.accent + '33'); rg.addColorStop(1, 'transparent');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = P.text;
+    ctx.font = '600 34px Pretendard, sans-serif';
+    ctx.fillText('팔자나침반 · 타로', 64, 96);
+    ctx.font = '700 62px Pretendard, sans-serif';
+    ctx.fillText(rd.spread.name, 64, 176);
+    ctx.fillStyle = P.dim;
+    ctx.font = '400 28px Pretendard, sans-serif';
+    var today = new Date();
+    ctx.fillText(today.getFullYear() + '. ' + (today.getMonth() + 1) + '. ' + today.getDate() + ' · ' + rd.spread.desc, 64, 224);
+
+    var n = rd.items.length;
+    var gap = 28;
+    var cw = Math.min(230, (W - 128 - gap * (n - 1)) / n);
+    var ch = cw * 400 / 240;
+    var startX = (W - (cw * n + gap * (n - 1))) / 2;
+    var cardY = 300;
+
+    var pending = rd.items.map(function (it, i) {
+      return new Promise(function (resolve) {
+        var svg = root.PC_ART.cardFace(it.card, { theme: theme, reversed: it.reversed, suffix: 'exp' + i });
+        var img = new Image();
+        img.onload = function () {
+          ctx.drawImage(img, startX + i * (cw + gap), cardY, cw, ch);
+          resolve(true);
+        };
+        img.onerror = function () { resolve(false); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      });
+    });
+
+    return Promise.all(pending).then(function () {
+      var y = cardY + ch + 56;
+      ctx.textAlign = 'left';
+      rd.items.forEach(function (it, i) {
+        var x = startX + i * (cw + gap);
+        ctx.fillStyle = P.accent;
+        ctx.font = '600 22px Pretendard, sans-serif';
+        ctx.fillText(it.position, x, y);
+        ctx.fillStyle = P.text;
+        ctx.font = '500 21px Pretendard, sans-serif';
+        wrap(ctx, it.keywords.join(' · '), x, y + 34, cw, 26);
+        ctx.fillStyle = P.dim;
+        ctx.font = '400 18px Pretendard, sans-serif';
+        wrap(ctx, it.reversed ? '역방향' : '정방향', x, y + 34 + 30 * Math.ceil(it.keywords.join(' · ').length / 9), cw, 24);
+      });
+
+      var sy = y + 190;
+      ctx.fillStyle = P.text;
+      ctx.font = '600 30px Pretendard, sans-serif';
+      ctx.fillText('종합', 64, sy);
+      ctx.fillStyle = P.dim;
+      ctx.font = '400 24px Pretendard, sans-serif';
+      wrap(ctx, rd.summary, 64, sy + 46, W - 128, 38);
+      if (rd.verdict) {
+        var vy = sy + 46 + 38 * Math.ceil(rd.summary.length / 34) + 20;
+        ctx.fillStyle = P.accent;
+        ctx.font = '700 34px Pretendard, sans-serif';
+        ctx.fillText(rd.verdict.label, 64, vy);
+      }
+      ctx.fillStyle = P.dim;
+      ctx.font = '400 20px Pretendard, sans-serif';
+      ctx.fillText('palja-compass · 참고용 해석입니다 (서버 전송 0)', 64, H - 56);
+      return cv.toDataURL('image/png');
+    });
+  }
+
+  function wrap(ctx, text, x, y, maxW, lh) {
+    var line = '', yy = y;
+    for (var i = 0; i < text.length; i++) {
+      var test = line + text[i];
+      if (ctx.measureText(test).width > maxW && line) {
+        ctx.fillText(line, x, yy); line = text[i]; yy += lh;
+      } else line = test;
+    }
+    if (line) ctx.fillText(line, x, yy);
+  }
+
+  root.PC.tarot = {
+    buildDeck: buildDeck, newSession: newSession, pick: pick, reading: reading,
+    shareCode: shareCode, parseShare: parseShare, dailyCard: dailyCard, exportImage: exportImage,
+    FAN_SIZE: FAN_SIZE
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
