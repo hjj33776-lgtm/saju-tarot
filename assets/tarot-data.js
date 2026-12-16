@@ -269,8 +269,8 @@
   var SPREADS = [
     { id: 'today', name: '오늘의 운세', cards: 1, tag: '원카드', desc: '하루의 결을 한 장으로',
       positions: ['오늘의 결'] },
-    { id: 'love', name: '연애 · 재회', cards: 3, tag: '3카드', desc: '상대의 마음, 관계의 흐름, 다가올 지점',
-      positions: ['지금의 나', '상대의 마음', '다가올 지점'] },
+    { id: 'love', name: '연애 · 재회', cards: 3, tag: '3카드', desc: '내 자리, 상대 쪽 기류, 다가올 지점',
+      positions: ['지금의 나', '상대 쪽 기류', '다가올 지점'] },
     { id: 'money', name: '금전 · 재물', cards: 3, tag: '3카드', desc: '지금의 흐름, 새는 곳, 나아질 길',
       positions: ['지금의 흐름', '새는 곳', '나아질 길'] },
     { id: 'work', name: '직장 · 진로', cards: 3, tag: '3카드', desc: '현재 자리, 걸림돌, 다음 선택',

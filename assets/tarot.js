@@ -124,14 +124,14 @@
     var verdict = null;
     if (session.spread.id === 'yesno' && picks.length === 1) {
       var p0 = picks[0], c0 = p0.card;
-      var strength = c0.type === 'major' ? 2 : (c0.n >= 11 ? 1 : 1);
+      var strength = c0.type === 'major' ? 2 : 1;
       if (!p0.reversed) {
-        verdict = strength === 2 ? { label: '예 — 힘이 실린 예', tone: 'yes',
-          text: '메이저 ' + c0.ko + '가 정방향입니다. 조건이 하나 붙습니다: ' + c0.up[0] + '을 실제 행동으로 옮길 때 답이 됩니다.' }
-          : { label: '예', tone: 'yes', text: c0.ko + ' 정방향 — 방향은 맞습니다. 다만 ' + c0.up[0] + '을 챙기지 않으면 결과가 흐려집니다.' };
+        verdict = strength === 2 ? { label: '예 쪽 — 힘이 실린 신호', tone: 'yes',
+          text: '메이저 ' + c0.ko + '가 정방향입니다. 조건이 하나 붙습니다: ' + c0.up[0] + '을 실제 행동으로 옮길 때 그 신호가 살아납니다.' }
+          : { label: '예 쪽', tone: 'yes', text: c0.ko + ' 정방향 — 방향은 맞습니다. 다만 ' + c0.up[0] + '을 챙기지 않으면 흐려집니다.' };
       } else {
-        verdict = { label: '아니오 — 지금은 아닙니다', tone: 'no',
-          text: c0.ko + ' 역방향 — 같은 질문을 뒤집어 볼 신호입니다. ' + c0.rev[0] + '이 원인이라면 조건을 바꾸지 않는 한 답은 같습니다.' };
+        verdict = { label: '지금은 아닌 쪽', tone: 'no',
+          text: c0.ko + ' 역방향 — 같은 질문을 뒤집어 볼 신호입니다. ' + c0.rev[0] + '이 원인이라면 조건을 바꾸지 않는 한 흐름은 비슷합니다. 판단은 미뤄도 됩니다.' };
       }
     }
 

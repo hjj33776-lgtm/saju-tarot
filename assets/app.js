@@ -148,12 +148,15 @@
     var noHour = $('#noHour').checked;
     var h = $('#bh').value === '' ? 12 : parseInt($('#bh').value, 10);
     var mi = $('#bmin').value === '' ? 0 : parseInt($('#bmin').value, 10);
+    var lonSel = $('#lon').value, lonCustom = $('#lonCustom');
+    var lon = parseFloat(lonSel);
+    if (lonSel === 'custom' && lonCustom && lonCustom.value !== '') lon = parseFloat(lonCustom.value);
     return {
       calendar: state.calendar, leap: $('#leap').checked,
       y: dt.y, m: dt.m, d: dt.d,
       hourKnown: !noHour, hour: h, minute: mi,
       gender: state.gender,
-      longitude: parseFloat($('#lon').value),
+      longitude: lon,
       trueSolar: $('#trueSolar').checked,
       jasi: $('#jasi').value
     };
@@ -187,15 +190,21 @@
     var mi = $('#bmin').value === '' ? 0 : parseInt($('#bmin').value, 10);
     try {
       var opts = readForm();
-      var inst = Date.UTC(dt.y, dt.m - 1, dt.d, h, mi) - 9 * 3600000;
-      var off = A.trueSolarOffsetMinutes(inst, opts.longitude);
-      el.innerHTML = '진태양시 보정 <b>' + (off >= 0 ? '+' : '') + nf(off, 0) + '분</b> → 태양시 ' +
-        fmtHM(inst + off * 60000) + ' 기준으로 시주를 정합니다.';
+      var chart = S.compute(opts);
+      var near = chart.meta.termNear;
+      var html = '당시 표준시 <b>' + esc(chart.meta.stdLabel) + '</b> 기준입니다. ';
+      if (opts.trueSolar) {
+        html += '진태양시 보정 <b>' + (chart.meta.offsetMin >= 0 ? '+' : '') + nf(chart.meta.offsetMin, 0) + '분</b> → 태양시 ' +
+          esc(chart.meta.trueSolarText.split(' ')[1]) + ' 기준으로 시주를 정합니다.';
+      } else {
+        html += '표준시를 그대로 써서 시주를 정합니다(태양시는 참고로 ' + esc(chart.meta.trueSolarText.split(' ')[1]) + ').';
+      }
+      if (near && Math.abs(near.gap) <= 40) {
+        html += ' <b style="color:var(--warn)">절입 경계 주의</b> — ' + near.name + ' ' + near.text.slice(11) +
+          (near.gap >= 0 ? ' 이후 ' : ' 이전 ') + Math.abs(Math.round(near.gap)) + '분입니다.';
+      }
+      el.innerHTML = html;
     } catch (e) { el.textContent = '—'; }
-  }
-  function fmtHM(ms) {
-    var p = S.partsKST(ms);
-    return pad(p.h) + ':' + pad(p.mi);
   }
 
   /* ── 사주 렌더 ────────────────────────── */
@@ -295,11 +304,16 @@
       '<p class="sub">' + sub + '</p></div><div class="tags">' + tags + '</div></div>' +
 
       '<div class="panel pillars-panel"><div class="pillars">' + pill.join('') + '</div>' +
+      (chart.meta.termNear && Math.abs(chart.meta.termNear.gap) <= 40
+        ? '<div class="warnbox"><b>절입 경계</b> — 이 출생은 ' + chart.meta.termNear.name + ' ' + chart.meta.termNear.text +
+          ' 기준 ' + (chart.meta.termNear.gap >= 0 ? '이후 ' : '이전 ') + Math.abs(Math.round(chart.meta.termNear.gap)) +
+          '분입니다. 절기와 같은 분에 태어났다면 초 단위로 다시 확인해 보세요. 년주·월주가 달라질 수 있습니다.</div>' : '') +
       '<div class="meta-line">' +
       '<span>사주년 <b>' + chart.sajuYear + ' ' + S.ganji(chart.pillars.year.stem, chart.pillars.year.branch) + '</b> (입춘 기준)</span>' +
       '<span>월 경계 <b>' + chart.meta.monthTermName + ' ' + chart.meta.monthTermText + '</b></span>' +
       '<span>진태양시 <b>' + chart.meta.trueSolarText + '</b> (' + (chart.meta.offsetMin >= 0 ? '+' : '') + nf(chart.meta.offsetMin, 0) + '분)</span>' +
       '<span>일간 <b>' + S.STEMS[chart.dayStem] + ' ' + S.STEM_KO[chart.dayStem] + S.EL[S.STEM_EL[chart.dayStem]] + '</b></span>' +
+      '<span>당시 표준시 <b>' + esc(chart.meta.stdLabel) + '</b></span>' +
       '</div></div>' +
 
       '<div class="grid2">' +
@@ -319,7 +333,8 @@
       '<div class="panel block"><h3><span class="k">대운</span>10년 흐름</h3>' +
       '<div class="dw-meta"><span>방향 <b>' + dw.dirText + '</b> (' + esc(dw.dirReason) + ')</span>' +
       '<span>대운수 <b>' + dw.startAge + '년' + (dw.startMonths ? ' ' + dw.startMonths + '개월' : '') + '</b></span>' +
-      '<span>기준 절기 <b>' + dw.term.name + ' ' + A.dateParts(dw.term.ms + 9 * 3600000).y + '.' + pad(A.dateParts(dw.term.ms + 9 * 3600000).m) + '.' + pad(A.dateParts(dw.term.ms + 9 * 3600000).d) + '</b> (출생과 ' + dw.diffDays + '일 차 ÷ 3)</span></div>' +
+      '<span>기준 절기 <b>' + dw.term.name + ' ' + dw.term.kst.y + '.' + pad(dw.term.kst.m) + '.' + pad(dw.term.kst.d) + '</b> (출생과 ' + dw.diffDays + '일 차 ÷ 3)</span>' +
+      '<span>대운 시작 <b>' + dw.startDate.y + '년 ' + dw.startDate.m + '월</b>' + (dw.entered ? '' : ' (아직 미진입)') + '</span></div>' +
       '<div class="dw-wrap"><div class="dw">' + dwCells + '</div></div>' +
       '<p class="hint">대운은 월주에서 순행·역행으로 10년마다 옮겨 갑니다. 지금 나이 구간이 강조되어 있습니다.</p></div>' +
 
@@ -332,7 +347,7 @@
       '<div class="today-body"><p><b>' + today.god + '</b> 자리입니다. ' + esc(today.flow) + '</p>' +
       '<p class="hint">' + (today.relations.length ? today.relations.join(', ') + ' — 원국과 직접 맞물리는 날입니다.' : '일지와 직접 충·합은 없습니다.') + '</p></div></div></div>' +
 
-      '<div class="notice"><b>계산 근거 안내.</b> 이 결과는 ' + chart.meta.clockText + ' 입력을 ' +
+      '<div class="notice"><b>계산 근거 안내.</b> 이 결과는 ' + chart.meta.clockText + ' 입력을 당시 표준시(' + esc(chart.meta.stdLabel) + ')로 절대 시각으로 옮긴 뒤, ' +
       (chart.trueSolar ? '진태양시 ' + chart.meta.trueSolarText + '로 보정하고, ' : '표준시 그대로 두고, ') +
       chart.meta.jasiText + ' 규칙으로 세운 것입니다. 월 경계는 ' + chart.meta.monthTermName + ' ' + chart.meta.monthTermText + '입니다. ' +
       (chart.meta.dst ? '서머타임 적용 기간(' + chart.meta.dst[0] + '~' + chart.meta.dst[1] + ')이라 1시간을 뺐습니다. ' : '') +
@@ -450,7 +465,7 @@
         '</div>' +
         '<div class="pair-pillars">' + setPil(A1, 'A') + setPil(B1, 'B') + '</div>' +
         '<div class="ev" style="margin-top:16px"><span class="ev-lbl">근거</span>' + c.evidence.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div>' +
-        '<p class="ynote">' + esc(c.note) + '</p></div>';
+        '<p class="ynote">' + esc(c.note) + ' A·B 모두 서울 경도(126.978°E)·진태양시·통자시 기준으로 계산했습니다. 출생지가 다르면 결과가 달라질 수 있습니다.</p></div>';
       window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - 150), behavior: 'smooth' });
     } catch (e) {
       toast('날짜를 확인해 주세요 (' + e.message + ')');
@@ -585,7 +600,7 @@
       '<button class="btn ghost" id="printTarot" type="button">A4 인쇄 / PDF</button>' +
       '<button class="btn ghost" id="copyLink" type="button">결과 링크 복사</button>' +
       '<button class="btn ghost" id="newDraw" type="button">다시 뽑기</button></div>' +
-      '<p class="hint">링크에는 카드 시드만 담깁니다. 생년월일·이름 등 개인정보는 링크에 들어가지 않습니다.</p>';
+      '<p class="hint">링크에는 카드 시드만 담깁니다. 생년월일·이름 등 개인정보는 링크에 들어가지 않습니다. 사이트 접속 시 호스팅(GitHub Pages)과 폰트 CDN에 일반적인 접속 정보가 전달될 수 있으며, 입력값 자체는 전송되지 않습니다.</p>';
 
     $('#printTarot').onclick = function () { printTarot(rd); };
     $('#newDraw').onclick = function () { startSession(rd.spread.id); };
@@ -666,7 +681,13 @@
     bindGender('#bgSeg', 'b');
 
     ['by', 'bm', 'bd'].forEach(function (id) { var el = document.getElementById(id); if (el) el.onchange = function () { if (id === 'bm') fillDays('bd'); dateHint(); timeHint(); }; });
-    ['bh', 'bmin', 'lon', 'jasi', 'trueSolar'].forEach(function (id) {
+    var lonSel = $('#lon');
+    if (lonSel) lonSel.onchange = function () {
+      var custom = $('#lonCustom');
+      if (custom) custom.hidden = lonSel.value !== 'custom';
+      timeHint();
+    };
+    ['bh', 'bmin', 'jasi', 'trueSolar'].forEach(function (id) {
       var el = document.getElementById(id); if (el) el.onchange = timeHint;
     });
     $('#noHour').onchange = function () {

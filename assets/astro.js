@@ -171,10 +171,15 @@
     return null;
   }
 
-  /* 진태양시 보정(분): 경도 보정 + 균시차 */
-  function trueSolarOffsetMinutes(ms, longitudeDeg) {
+  /* 진태양시 보정(분): (출생지 경도 − 그 시대 표준 자오선) × 4 + 균시차 */
+  function trueSolarOffsetMinutes(ms, longitudeDeg, meridianDeg) {
     var jde = jdFromUTC(ms) + deltaT(new Date(ms).getUTCFullYear()) / 86400;
-    return (longitudeDeg - 135) * 4 + equationOfTime(jde);
+    var mer = typeof meridianDeg === 'number' ? meridianDeg : 135;
+    return (longitudeDeg - mer) * 4 + equationOfTime(jde);
+  }
+  function equationOfTimeAt(ms) {
+    var jde = jdFromUTC(ms) + deltaT(new Date(ms).getUTCFullYear()) / 86400;
+    return equationOfTime(jde);
   }
 
   root.PC = root.PC || {};
@@ -182,7 +187,8 @@
     deltaT: deltaT, apparentLongitude: apparentLongitude, equationOfTime: equationOfTime,
     obliquity: obliquity, termsOfYear: termsOfYear, termsAround: termsAround,
     lastTermBefore: lastTermBefore, firstTermAfter: firstTermAfter,
-    trueSolarOffsetMinutes: trueSolarOffsetMinutes, solveLongitude: solveLongitude,
-    dateParts: dateParts, TERMS: TERMS, HANJA: HANJA, MS_DAY: MS_DAY
+    trueSolarOffsetMinutes: trueSolarOffsetMinutes, equationOfTimeAt: equationOfTimeAt,
+    solveLongitude: solveLongitude,
+    dateParts: dateParts, TERMS: TERMS, HANJA: HANJA, MS_DAY: MS_DAY, jdFromUTC: jdFromUTC
   };
 })(typeof window !== 'undefined' ? window : globalThis);

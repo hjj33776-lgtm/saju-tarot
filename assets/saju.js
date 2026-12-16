@@ -29,6 +29,29 @@
   var JIE = [['입춘', 0], ['경칩', 1], ['청명', 2], ['입하', 3], ['망종', 4], ['소서', 5],
              ['입추', 6], ['백로', 7], ['한로', 8], ['입동', 9], ['대설', 10], ['소한', 11]];
 
+  /* 한국 표준시 이력 — 시계 시각을 절대 시각으로 옮길 때 당시 기준을 쓴다.
+   *  1908-04-01 이전: 지방평균시(서울 126.978°E)
+   *  1908-04-01~1911-12-31: UTC+8:30 (동경 127.5°)
+   *  1912-01-01~1954-03-20: UTC+9   (동경 135°)
+   *  1954-03-21~1961-08-10: UTC+8:30 (동경 127.5°)  ← 대통령령으로 환원
+   *  1961-08-10~: UTC+9
+   */
+  var STD_HISTORY = [
+    { from: [0, 1, 1], mins: 507.87, label: '지방평균시(서울)' },
+    { from: [1908, 4, 1], mins: 510, label: 'UTC+8:30 (동경 127.5°)' },
+    { from: [1912, 1, 1], mins: 540, label: 'UTC+9 (동경 135°)' },
+    { from: [1954, 3, 21], mins: 510, label: 'UTC+8:30 (동경 127.5°)' },
+    { from: [1961, 8, 10], mins: 540, label: 'UTC+9 (동경 135°)' }
+  ];
+  function standardOffset(y, m, d) {
+    var key = y * 10000 + m * 100 + d, best = STD_HISTORY[0];
+    for (var i = 0; i < STD_HISTORY.length; i++) {
+      var f = STD_HISTORY[i].from, k = f[0] * 10000 + f[1] * 100 + f[2];
+      if (key >= k) best = STD_HISTORY[i];
+    }
+    return best;
+  }
+
   /* 한국 서머타임(1948~1960, 1987~1988) — 시계가 1시간 앞당겨져 있었다 */
   var DST = [
     ['1948-06-01', '1948-09-12'], ['1949-04-03', '1949-09-10'], ['1950-04-02', '1950-09-10'],
@@ -77,11 +100,21 @@
   }
   function dayGanjiFromJdn(n) { var idx = ((n + 49) % 60 + 60) % 60; return { index: idx, stem: idx % 10, branch: idx % 12 }; }
 
+  function utcParts(ms) {
+    var d = new Date(ms);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+  }
   function partsKST(ms) {
     var d = new Date(ms + 9 * 3600000);
     return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function hasBatchim(w) {
+    var c = w.charCodeAt(w.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return false;
+    return (c - 0xAC00) % 28 !== 0;
+  }
+  function josa(w, withB, withoutB) { return w + (hasBatchim(w) ? withB : withoutB); }
   function fmtDateTime(p) { return p.y + '.' + pad(p.m) + '.' + pad(p.d) + ' ' + pad(p.h) + ':' + pad(p.mi); }
   function fmtDate(p) { return p.y + '.' + pad(p.m) + '.' + pad(p.d); }
 
@@ -106,17 +139,22 @@
     out.lunarInput = lunarInfo;
 
     var hh = inp.hourKnown ? inp.hour : 12, mm = inp.hourKnown ? inp.minute : 0;
-    var wallKst = Date.UTC(sy, sm - 1, sd, hh, mm);              // 입력값을 KST 벽시계로 해석
+    var wallMs = Date.UTC(sy, sm - 1, sd, hh, mm);                 // 기록된 시계 시각
+    var std = standardOffset(sy, sm, sd);
     var dst = inDST(sy, sm, sd);
-    var instant = wallKst - 9 * 3600000;                           // UTC epoch
+    var instant = wallMs - std.mins * 60000;                       // 당시 표준시 → UTC
     if (dst) { instant -= 3600000; out.warnings.push('서머타임(' + dst[0] + '~' + dst[1] + ') 적용 기간이라 기록 시각에서 1시간을 뺐습니다.'); }
     out.dst = dst;
+    out.stdOffsetMin = std.mins; out.stdLabel = std.label;
     var lon = typeof inp.longitude === 'number' ? inp.longitude : 126.978;
-    var offsetMin = A.trueSolarOffsetMinutes(instant, lon);
+    var meridian = std.mins / 4;                                    // 그 시대 표준 자오선(도)
+    var offsetMin = A.trueSolarOffsetMinutes(instant, lon, meridian);
     out.trueSolarOffsetMin = offsetMin;
     out.instant = instant;
-    out.wall = partsKST(instant);                                  // KST 벽시계(서머타임 보정 후)
-    out.trueSolar = partsKST(instant + offsetMin * 60000);          // 진태양시 벽시계
+    out.dstShiftMs = dst ? 3600000 : 0;
+    out.wall = utcParts(wallMs - out.dstShiftMs);                   // 기록 시계(서머타임 보정 후)
+    out.wallRecorded = utcParts(wallMs);                            // 기록된 시계 그대로
+    out.trueSolar = utcParts(wallMs - out.dstShiftMs + offsetMin * 60000);  // 진태양시 벽시계
     out.longitude = lon;
     out.hourKnown = !!inp.hourKnown;
     return out;
@@ -132,7 +170,6 @@
 
     // 판정용 벽시계: 진태양시 옵션
     var judge = trueSolar ? r.trueSolar : r.wall;
-    var judgeMs = inst + (trueSolar ? r.trueSolarOffsetMin * 60000 : 0);
 
     // 년주: 입춘 기준
     var kstYear = r.wall.y;
@@ -231,7 +268,7 @@
     // 대운
     var daewun = buildDaewun({
       inst: inst, yearStem: yearStem, monthStem: monthStem, monthBranch: monthBranch,
-      gender: gender, birthYear: r.wall.y, dayStem: dayStem
+      gender: gender, birthYear: r.wall.y, birthMonth: r.wall.m, dayStem: dayStem
     });
 
     // 세운
@@ -260,7 +297,17 @@
         clockText: fmtDateTime(r.wall), trueSolarText: fmtDateTime(r.trueSolar),
         offsetMin: r.trueSolarOffsetMin, dst: r.dst, hourKnown: r.hourKnown,
         monthTermName: lastJul.name, monthTermText: fmtDateTime(lastJul.kst),
-        jasiText: jasi === 'tong' ? '통자시(23시에 일진 변경)' : jasi === 'ya' ? '야자시 구분(자정 기준, 시주는 다음날 간)' : '자정 기준'
+        jasiText: jasi === 'tong' ? '통자시(23시에 일진 변경)' : jasi === 'ya' ? '야자시 구분(자정 기준, 시주는 다음날 간)' : '자정 기준',
+        stdLabel: r.stdLabel, stdOffsetMin: r.stdOffsetMin,
+        termGapMin: Math.round((inst - lastJul.ms) / 60000),
+        termNear: (function () {
+          var best = null;
+          terms.forEach(function (t) {
+            var g = (inst - t.ms) / 60000;
+            if (!best || Math.abs(g) < Math.abs(best.gap)) best = { name: t.name, hanja: t.hanja, gap: g, text: fmtDateTime(t.kst) };
+          });
+          return best;
+        })()
       }
     };
     chart.pillarText = [ganji(pillars.year.stem, pillars.year.branch), ganji(pillars.month.stem, pillars.month.branch),
@@ -277,6 +324,12 @@
     var best = 0, worst = 0;
     for (var i = 1; i < 5; i++) { if (weighted[i] > weighted[best]) best = i; if (weighted[i] < weighted[worst]) worst = i; }
     var primary, secondary, reason, method = '간이 억부법';
+    var nextBest = function (exclude) {
+      var order = [1, 2, 3, 4, 0].map(function (k) { return (myEl + k) % 5; })
+        .filter(function (e) { return e !== exclude; });
+      order.sort(function (x, yy) { return weighted[yy] - weighted[x]; });
+      return order[0];
+    };
     if (level === '신강') {
       primary = jaeEl; secondary = weighted[gwanEl] >= weighted[sikEl] ? gwanEl : sikEl;
       reason = '일간 ' + EL[myEl] + ' 기운이 강한 편(' + score + '점, ' + monthNote + ')이라 기운을 빼거나 눌러 주는 쪽이 균형에 가깝습니다. 재성 ' + EL[primary] + '을 먼저 보고, 다음으로 ' + EL[secondary] + '을 봅니다.';
@@ -287,8 +340,10 @@
       primary = worst; secondary = weighted[jaeEl] > weighted[gwanEl] ? gwanEl : jaeEl;
       reason = '일간 세력이 중화에 가깝습니다(' + score + '점). 대신 ' + EL[worst] + ' 기운이 가장 적어(가중 ' + weighted[worst].toFixed(1) + ') 그 자리를 채우는 쪽이 자연스럽습니다.';
     }
+    if (secondary === primary) secondary = nextBest(primary);
+    if (secondary === primary) secondary = null;
     return {
-      primary: primary, secondary: secondary, primaryName: EL[primary], secondaryName: EL[secondary],
+      primary: primary, secondary: secondary, primaryName: EL[primary], secondaryName: secondary === null ? '미판정' : EL[secondary],
       reason: reason, method: method,
       note: '용신은 학파·해석에 따라 달라질 수 있습니다. 이 앱은 월령·통근·세력만 보는 간이 억부법으로 판정하며, 조후(한난조습)는 반영하지 않습니다.'
     };
@@ -331,9 +386,13 @@
       var yi = branches.indexOf(YANGIN[dayStem]);
       out.push({ key: '양인', evidence: [names[yi] + ' ' + BRANCHES[YANGIN[dayStem]] + ' (일간 ' + STEMS[dayStem] + ')'] });
     }
-    var gong1 = (dayIndex + 10) % 12, gong2 = (dayIndex + 11) % 12;
+    // 순중공망: 같은 旬(10일)의 첫 간지 지지에서 10·11번째 지지가 공망
+    var xunStartBranch = (dayIndex - dayIndex % 10) % 12;
+    var gong1 = (xunStartBranch + 10) % 12, gong2 = (xunStartBranch + 11) % 12;
     [gong1, gong2].forEach(function (g) {
-      branches.forEach(function (br, i) { if (br === g) out.push({ key: '공망', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일주 ' + dayIndex + '번째 순중공망)'] }); });
+      branches.forEach(function (br, i) {
+        if (br === g) out.push({ key: '공망', evidence: [names[i] + ' ' + BRANCHES[br] + ' (일주 ' + STEMS[dayIndex % 10] + BRANCHES[dayIndex % 12] + ' · ' + STEMS[xunStartBranch] + BRANCHES[xunStartBranch] + '旬 공망)'] });
+      });
     });
     for (var a = 0; a < 4; a++) for (var b = a + 1; b < 4; b++) {
       if (branches[a] === null || branches[b] === null) continue;
@@ -372,6 +431,10 @@
     var startAge = Math.floor(years);
     var startMonths = Math.round((years - startAge) * 12);
     if (startMonths >= 12) { startAge += 1; startMonths -= 12; }
+    var startMonthIdx = (o.birthMonth || 1) + startMonths;
+    var startYear = o.birthYear + startAge + Math.floor((startMonthIdx - 1) / 12);
+    startMonthIdx = ((startMonthIdx - 1) % 12) + 1;
+    var startDate = { y: startYear, m: startMonthIdx };
     var list = [];
     for (var n = 1; n <= 10; n++) {
       var delta = forward ? n : -n;
@@ -381,14 +444,21 @@
       list.push({
         n: n, stem: ms, branch: mb, god: tenGod(o.dayStem, ms), godBranch: tenGod(o.dayStem, JIJANGAN[mb][0]),
         fromAge: fromAge, toAge: fromAge + 9, fromYear: o.birthYear + fromAge, toYear: o.birthYear + fromAge + 9,
+        fromDate: { y: startYear + (n - 1) * 10, m: startMonthIdx },
         term: { name: forward ? nextTerm.name : prevTerm.name, text: fmtDateTime((forward ? nextTerm : prevTerm).kst) }
       });
     }
     var ageNow = null;
-    var nowY = new Date(Date.now() + 9 * 3600000).getUTCFullYear();
-    for (var i = 0; i < list.length; i++) if (nowY >= list[i].fromYear && nowY <= list[i].toYear) { ageNow = list[i]; break; }
+    var nowD = new Date(Date.now() + 9 * 3600000);
+    var nowKey = nowD.getUTCFullYear() * 100 + (nowD.getUTCMonth() + 1);
+    for (var i = 0; i < list.length; i++) {
+      var fk = list[i].fromDate.y * 100 + list[i].fromDate.m;
+      var tk = (list[i].fromDate.y + 10) * 100 + list[i].fromDate.m;
+      if (nowKey >= fk && nowKey < tk) { ageNow = list[i]; break; }
+    }
     return {
-      forward: forward, startAge: startAge, startMonths: startMonths,
+      forward: forward, startAge: startAge, startMonths: startMonths, startDate: startDate,
+      entered: new Date(Date.now() + 9 * 3600000).getTime() >= Date.UTC(startDate.y, startDate.m - 1, 1),
       diffDays: Math.round(days * 100) / 100, term: forward ? nextTerm : prevTerm,
       dirText: forward ? '순행' : '역행',
       dirReason: (isYangStem(o.yearStem) ? '양' : '음') + '년 ' + (o.gender === 'm' ? '남' : '여') + ' → ' + (forward ? '순행' : '역행'),
@@ -469,12 +539,12 @@
     var maxEl = 0, minEl = 0;
     for (var e = 1; e < 5; e++) { if (c.counts[e] > c.counts[maxEl]) maxEl = e; if (c.counts[e] < c.counts[minEl]) minEl = e; }
     cards.push({
-      id: 'health', label: '건강', title: EL[maxEl] + '이 많은 몸, ' + EL[minEl] + '이 적은 몸',
-      body: TX.ELEMENT[EL[maxEl]].over + ' ' + TX.ELEMENT[EL[minEl]].under + ' 생활에서는 ' + TX.ELEMENT[EL[minEl]].act + '을 먼저 챙기는 편이 좋습니다.',
+      id: 'health', label: '생활', title: josa(EL[maxEl], '이', '가') + ' 많은 편, ' + josa(EL[minEl], '이', '가') + ' 적은 편',
+      body: TX.ELEMENT[EL[maxEl]].over + ' ' + TX.ELEMENT[EL[minEl]].under + ' 전통 상징으로는 ' + josa(EL[maxEl], '은', '는') + ' ' + TX.ELEMENT[EL[maxEl]].symbol + ', ' + josa(EL[minEl], '은', '는') + ' ' + TX.ELEMENT[EL[minEl]].symbol + '으로 읽습니다. 생활에서는 ' + TX.ELEMENT[EL[minEl]].act + '을 먼저 챙겨 보세요.',
       evidence: [
         EL[maxEl] + ' ' + c.counts[maxEl] + '개 · ' + EL[minEl] + ' ' + c.counts[minEl] + '개 (여덟 글자 기준)',
-        '관련 부위: ' + TX.ELEMENT[EL[maxEl]].organ + ' / ' + TX.ELEMENT[EL[minEl]].organ,
-        '의학적 진단이 아닙니다 — 몸의 경향을 참고하는 용도입니다'
+        '전통 상징: ' + EL[maxEl] + '=' + TX.ELEMENT[EL[maxEl]].symbol + ' / ' + EL[minEl] + '=' + TX.ELEMENT[EL[minEl]].symbol,
+        '건강 상태를 진단·예측하는 값이 아닙니다. 생활 습관을 돌아보는 참고로만 쓰세요'
       ]
     });
 
