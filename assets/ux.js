@@ -309,11 +309,11 @@
       '<span>사주팔자·오행·십신부터 대운 흐름까지 한 번에</span><em>0원 · 바로 보기</em></button>' +
       '<button type="button" class="ux-service" data-go="tarot"><b>🔮 타로</b>' +
       '<span>78장 웨이트 타로로 오늘의 답 한 장</span><em>0원 · 바로 뽑기</em></button>' +
-      '<button type="button" class="ux-service" data-go="compat"><b>💞 궁합</b>' +
+      '<button type="button" class="ux-service" data-go="gunghap"><b>💞 궁합</b>' +
       '<span>두 사람의 기운이 어떻게 맞물리는지 확인</span><em>0원 · 바로 보기</em></button>' +
       '<button type="button" class="ux-service" data-go="saju"><b>🌅 신년운세 · 올해 운세</b>' +
       '<span>사주 결과 안에서 올해 흐름과 월별 운세까지</span><em>0원 · 사주와 함께</em></button>' +
-      '<button type="button" class="ux-service" data-go="terms"><b>📖 쉬운 말 사전</b>' +
+      '<button type="button" class="ux-service" data-go="guide"><b>📖 쉬운 말 사전</b>' +
       '<span>어려운 사주 용어를 일상 말로 번역</span><em>0원 · 바로 보기</em></button>' +
       '<button type="button" class="ux-service" data-go="tarot"><b>🪞 관상 대신 오늘의 카드</b>' +
       '<span>얼굴 사진은 받지 않아요. 대신 타로 한 장으로</span><em>0원 · 바로 뽑기</em></button>';
