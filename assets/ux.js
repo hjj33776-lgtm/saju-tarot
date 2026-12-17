@@ -60,13 +60,13 @@
     '편관': '압박을 이기는 승부욕', '정관': '책임감과 체면, 안정된 자리',
     '편인': '남다른 직감과 공부 머리', '정인': '배움과 어른의 도움'
   };
-  var OHAENG = [['木', '목(나무)'], ['火', '화(불)'], ['土', '토(흙)'], ['金', '금(쇠)'], ['水', '수(물)']];
+  var OHAENG = [['목', '목(나무)'], ['화', '화(불)'], ['토', '토(흙)'], ['금', '금(쇠)'], ['수', '수(물)']];
 
   function articleBy(result, word) {
     var found = null;
     $$('article', result).forEach(function (a) {
       var h = a.querySelector('h3,h4');
-      if (!found && h && h.textContent.indexOf(word) > -1) {
+      if (!found && h && clean(a.textContent).slice(0, 30).indexOf(word) > -1) {
         found = { title: clean(h.textContent), body: $$('p', a).map(function (p) { return clean(p.textContent); }).filter(Boolean) };
       }
     });
@@ -112,7 +112,7 @@
     var oneLine = '✨ 한 줄 총평 — ' + traitName + '. ' + firstSentences(trait.body, 1);
 
     /* 십신 분포: 사주팔자 표 부분만 센다 */
-    var paljaText = text.split('오행 분포')[0];
+    var paljaText = text.split('오행 세력')[0];
     var counts = SIPSIN.map(function (name) {
       return { name: name, n: paljaText.split(name).length - 1 };
     }).filter(function (c) { return c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
@@ -128,9 +128,10 @@
 
     /* 인생 흐름 초년·중년·말년: 대운 목록에서 나이 구간을 읽는다 */
     var periods = [];
-    $$('li', result).forEach(function (li) {
-      var t = clean(li.textContent);
-      var m = t.match(/(\d+)세\s*~\s*(\d+)세/);
+    text.split('
+').forEach(function (li) {
+      var t = clean(li);
+      var m = t.match(/(\d+)\s*~\s*(\d+)세/);
       if (!m) return;
       var sip = SIPSIN.filter(function (s) { return t.indexOf(s) > -1; })[0] || '';
       periods.push({ from: parseInt(m[1], 10), to: parseInt(m[2], 10), sip: sip });
@@ -195,7 +196,7 @@
       card('💼', '직업 · 일', work, '관성(자리와 책임을 뜻하는 기운)과 식상(표현·재능)이 일의 방향을 정해요.', 4) +
       card('🌿', '건강 · 생활', life, '오행의 많고 적음으로 몸의 균형을 가볍게 살펴봐요. 아픈 곳이 있으면 병원 진료가 먼저예요.', 4) +
       card('🌊', '대운 흐름', daeun, '대운은 10년 단위 큰 날씨예요. 좋은 대운엔 밀어붙이고, 조심할 대운엔 지키는 쪽이 유리해요.', 4);
-    var puli = $$('h2,h3,h4', result).filter(function (h) { return clean(h.textContent) === '풀이'; })[0];
+    var puli = $$('h2,h3,h4', result).filter(function (h) { return clean(h.textContent).indexOf('카드') > -1; })[0];
     if (puli) {
       var a2 = puli;
       while (a2.parentNode && a2.parentNode !== result) a2 = a2.parentNode;
