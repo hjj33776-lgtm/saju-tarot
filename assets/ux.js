@@ -112,7 +112,7 @@
     var oneLine = '✨ 한 줄 총평 — ' + traitName + '. ' + firstSentences(trait.body, 1);
 
     /* 십신 분포: 사주팔자 표 부분만 센다 */
-    var paljaText = text.split(String.fromCharCode(10))[0];
+    var paljaText = text.split('오행 세력')[0];
     var counts = SIPSIN.map(function (name) {
       return { name: name, n: paljaText.split(name).length - 1 };
     }).filter(function (c) { return c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
