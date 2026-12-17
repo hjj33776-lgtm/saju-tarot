@@ -114,7 +114,7 @@
     /* 십신 분포: 사주팔자 표 부분만 센다 */
     var paljaText = text.split('오행 세력')[0];
     var counts = SIPSIN.map(function (name) {
-      return { name: name, n: paljaText.split(name).length - 1 };
+      var _ls = paljaText.split(String.fromCharCode(10)).map(clean); return { name: name, n: _ls.filter(function (l) { return l === name || l === '지지 ' + name; }).length };
     }).filter(function (c) { return c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
     var top = counts[0];
 
@@ -128,15 +128,15 @@
 
     /* 인생 흐름 초년·중년·말년: 대운 목록에서 나이 구간을 읽는다 */
     var periods = [];
-    text.split(String.fromCharCode(10)).forEach(function (li) {
+    var _lines = text.split(String.fromCharCode(10)); _lines.forEach(function (li, _i) {
       var t = clean(li);
       var m = t.match(/(\d+)\s*~\s*(\d+)세/);
       if (!m) return;
-      var sip = SIPSIN.filter(function (s) { return t.indexOf(s) > -1; })[0] || '';
-      periods.push({ from: parseInt(m[1], 10), to: parseInt(m[2], 10), sip: sip });
+      var _near = _lines.slice(_i, _i + 4).map(clean); var sip = SIPSIN.filter(function (s) { return _near.indexOf(s) > -1 || t.indexOf(s) > -1; })[0] || '';
+      var _f = parseInt(m[1], 10); if (!periods.some(function (p) { return p.from === _f; })) periods.push({ from: _f, to: parseInt(m[2], 10), sip: sip });
     });
     function flow(label, lo, hi, easy) {
-      var items = periods.filter(function (p) { return p.from >= lo && p.from < hi; });
+      var items = periods.filter(function (p) { return p.from >= lo && p.from < hi; }).sort(function (a, b) { return a.from - b.from; });
       if (!items.length) return '';
       var desc = items.map(function (p) {
         return p.from + '~' + p.to + '세' + (p.sip ? ' ' + p.sip + '(' + SIPSIN_EASY[p.sip] + ')' : '');
