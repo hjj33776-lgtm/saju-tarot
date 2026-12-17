@@ -112,7 +112,7 @@
     var oneLine = '✨ 한 줄 총평 — ' + traitName + '. ' + firstSentences(trait.body, 1);
 
     /* 십신 분포: 사주팔자 표 부분만 센다 */
-    var paljaText = text.split('오행 세력')[0];
+    var paljaText = text.split(String.fromCharCode(10))[0];
     var counts = SIPSIN.map(function (name) {
       return { name: name, n: paljaText.split(name).length - 1 };
     }).filter(function (c) { return c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
@@ -128,8 +128,7 @@
 
     /* 인생 흐름 초년·중년·말년: 대운 목록에서 나이 구간을 읽는다 */
     var periods = [];
-    text.split('
-').forEach(function (li) {
+    text.split(String.fromCharCode(10)).forEach(function (li) {
       var t = clean(li);
       var m = t.match(/(\d+)\s*~\s*(\d+)세/);
       if (!m) return;
@@ -225,7 +224,7 @@
     canvas.width = 900; canvas.height = 1200;
     var ctx = canvas.getContext('2d');
     ctx.font = '34px sans-serif';
-    text.split('\n').forEach(function (para) {
+    text.split(String.fromCharCode(10)).forEach(function (para) {
       var line = '';
       para.split('').forEach(function (ch) {
         if (ctx.measureText(line + ch).width > 780) { lines.push(line); line = ch; }
@@ -258,4 +257,88 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+
+/* ---------- 3) 운영 구조: 강한 첫 화면 · 서비스 카드 · FAQ ----------
+   타 사이트의 문구·이미지·로고는 쓰지 않고 구조만 참고했다. 전부 무료(0원). */
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var css = document.createElement('style');
+  css.textContent =
+    '.ux-hero{border-radius:20px;padding:22px 18px;margin:6px 0 14px;text-align:center;background:linear-gradient(150deg,#241a3f,#4a2a6d 60%,#6d3b8a);color:#fff;border:2px solid #d9a441}' +
+    '.ux-hero h2{margin:0 0 8px;font-size:1.55rem;line-height:1.35;color:#ffe9b8}' +
+    '.ux-hero p{margin:6px 0;line-height:1.6}' +
+    '.ux-price{display:inline-block;background:#d9a441;color:#241a3f;font-weight:900;font-size:1.15rem;border-radius:999px;padding:6px 18px;margin:8px 0}' +
+    '.ux-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}' +
+    '.ux-badges span{border:1px solid rgba(255,233,184,.7);border-radius:999px;padding:3px 11px;font-size:.85rem}' +
+    '.ux-services{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}' +
+    '.ux-service{text-align:left;border:1px solid rgba(217,164,65,.6);border-radius:16px;padding:16px 14px;background:rgba(255,233,184,.06);color:inherit;cursor:pointer;font:inherit}' +
+    '.ux-service b{display:block;font-size:1.12rem;margin-bottom:5px}' +
+    '.ux-service span{display:block;font-size:.9rem;line-height:1.55;opacity:.92}' +
+    '.ux-service em{display:inline-block;font-style:normal;font-weight:800;color:#d9a441;margin-top:8px}' +
+    '.ux-faq{margin:22px 0}' +
+    '.ux-faq details{border:1px solid rgba(217,164,65,.5);border-radius:12px;padding:12px 14px;margin:8px 0}' +
+    '.ux-faq summary{font-weight:700;cursor:pointer}' +
+    '.ux-faq p{line-height:1.7;margin:8px 0 2px}';
+  document.head.appendChild(css);
+
+  function go(view) {
+    var tab = $('[data-view="' + view + '"]');
+    if (tab) tab.click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function build() {
+    var main = $('main'), view = $('#view-saju');
+    if (!main || !view || $('.ux-hero')) return;
+    var hero = document.createElement('section');
+    hero.className = 'ux-hero';
+    hero.innerHTML =
+      '<h2>생년월일시만 넣으면<br>내 사주가 바로 나와요</h2>' +
+      '<p>절기와 진태양시까지 맞추는 정통 만세력 계산으로<br>성격 · 연애 · 재물 · 직업 · 건강 · 대운을 쉬운 말로 풀어드려요.</p>' +
+      '<div class="ux-price">전부 0원 · 무료</div>' +
+      '<div class="ux-badges"><span>⚡ 입력 즉시 결과</span><span>🧭 정통 만세력</span>' +
+      '<span>🔒 입력값 서버 전송 0</span><span>🚫 회원가입 없음</span></div>';
+    main.insertBefore(hero, main.firstChild);
+
+    var services = document.createElement('section');
+    services.className = 'ux-services';
+    services.setAttribute('aria-label', '서비스 안내');
+    services.innerHTML =
+      '<button type="button" class="ux-service" data-go="saju"><b>🧭 정통 사주</b>' +
+      '<span>사주팔자·오행·십신부터 대운 흐름까지 한 번에</span><em>0원 · 바로 보기</em></button>' +
+      '<button type="button" class="ux-service" data-go="tarot"><b>🔮 타로</b>' +
+      '<span>78장 웨이트 타로로 오늘의 답 한 장</span><em>0원 · 바로 뽑기</em></button>' +
+      '<button type="button" class="ux-service" data-go="compat"><b>💞 궁합</b>' +
+      '<span>두 사람의 기운이 어떻게 맞물리는지 확인</span><em>0원 · 바로 보기</em></button>' +
+      '<button type="button" class="ux-service" data-go="saju"><b>🌅 신년운세 · 올해 운세</b>' +
+      '<span>사주 결과 안에서 올해 흐름과 월별 운세까지</span><em>0원 · 사주와 함께</em></button>' +
+      '<button type="button" class="ux-service" data-go="terms"><b>📖 쉬운 말 사전</b>' +
+      '<span>어려운 사주 용어를 일상 말로 번역</span><em>0원 · 바로 보기</em></button>' +
+      '<button type="button" class="ux-service" data-go="tarot"><b>🪞 관상 대신 오늘의 카드</b>' +
+      '<span>얼굴 사진은 받지 않아요. 대신 타로 한 장으로</span><em>0원 · 바로 뽑기</em></button>';
+    var tarotBig = $('.ux-tarot-big');
+    if (tarotBig && tarotBig.parentNode) tarotBig.parentNode.insertBefore(services, tarotBig.nextSibling);
+    else main.appendChild(services);
+    Array.prototype.forEach.call(services.querySelectorAll('[data-go]'), function (btn) {
+      btn.addEventListener('click', function () { go(btn.dataset.go); });
+    });
+
+    var faq = document.createElement('section');
+    faq.className = 'ux-faq';
+    faq.innerHTML = '<h2>자주 묻는 질문</h2>' +
+      '<details><summary>정말 무료인가요? 결제 단계가 있나요?</summary>' +
+      '<p>전부 0원이에요. 결제·회원가입·앱 설치 없이 입력하면 바로 결과가 나와요.</p></details>' +
+      '<details><summary>태어난 시간을 모르는데 볼 수 있나요?</summary>' +
+      '<p>네. 시간 모름으로 두면 시주를 빼고 계산해요. 아는 만큼만 넣어도 큰 흐름은 볼 수 있어요.</p></details>' +
+      '<details><summary>입력한 생년월일이 저장되나요?</summary>' +
+      '<p>아니요. 계산은 내 기기 안에서만 하고 서버로 보내지 않아요. 공유 링크에도 생년월일이 들어가지 않아요.</p></details>' +
+      '<details><summary>결과는 어떻게 저장하고 공유하나요?</summary>' +
+      '<p>결과 맨 위 총평 아래 버튼으로 링크 복사, 결과 요약 복사, 이미지 저장이 돼요.</p></details>' +
+      '<details><summary>풀이를 그대로 믿어야 하나요?</summary>' +
+      '<p>사주는 방향을 보는 참고예요. 건강·돈·법처럼 중요한 결정은 전문가 상담과 함께 정하세요.</p></details>';
+    main.appendChild(faq);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
 })();
