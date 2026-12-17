@@ -112,7 +112,7 @@
     var oneLine = '✨ 한 줄 총평 — ' + traitName + '. ' + firstSentences(trait.body, 1);
 
     /* 십신 분포: 사주팔자 표 부분만 센다 */
-    var paljaText = text.split('오행 세력')[0];
+    var paljaText = (text.split('년주')[1] || text).split('사주년')[0];
     var counts = SIPSIN.map(function (name) {
       var _ls = paljaText.split(String.fromCharCode(10)).map(clean); return { name: name, n: _ls.filter(function (l) { return l === name || l === '지지 ' + name; }).length };
     }).filter(function (c) { return c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
