@@ -460,7 +460,8 @@ footer{margin-top:30px;border-top:1px solid var(--line);background:linear-gradie
 .foot-legal{font-size:11.5px;color:var(--muted2);max-width:62ch;line-height:1.65}
 .foot-legal b{color:var(--text2)}
 .pf-family{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:9px}
-/* 18칩: 2·3·6열 — 모든 폭에서 18칸이 빈 칸 없이 나뉜다 */
+/* 19칩: 18개 도구는 2·3·6열에 꽉 차고, 마지막 허브 칩은 한 줄 전체를 채운다 */
+.pf-family>.pf-tool:last-child:nth-child(odd){grid-column:1/-1!important;justify-content:center!important}
 @media (min-width:420px){.pf-family{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:560px){.pf-family{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){.pf-family{grid-template-columns:repeat(6,minmax(0,1fr))}}
