@@ -705,3 +705,9 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;bac
   .fan-card:hover:not(.picked),.fan-card:focus-visible:not(.picked){transform:translateY(-14px)}
   .slot.flip .back,.slot.flip .front{transition-delay:0s!important}
 }
+
+
+/* ── 패밀리 바 20칩(19개 도구 + 허브) ── */
+@media (min-width:560px) and (max-width:767px){.pf-family{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:768px){.pf-family{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1000px){.pf-family{grid-template-columns:repeat(5,minmax(0,1fr))}}
